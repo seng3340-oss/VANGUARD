@@ -1,0 +1,13 @@
+*.pt
+*.onnx
+*.engine
+*.mp4
+*.avi
+*.pgm
+*.webp
+*.jpg
+*.png
+__pycache__/
+.venv/
+local/
+runs/
