@@ -1,0 +1,45 @@
+[WARN] [1798622468.661468923] [robot8.tactical_search]: [B13][robot8] 지도를 기다림 -> 멈추고 기다림
+[INFO] [1798622498.049381833] [robot8.tactical_search]: [B13][robot8] 준비됨 -> 동작 가능
+[INFO] [1798623128.049436996] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623164.449401699] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623211.849439326] [robot8.tactical_search]: [B13][robot8] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[INFO] [1798623243.649521230] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623285.449425915] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[WARN] [1798623293.450213528] [robot8.tactical_search]: [B13][robot8] 8초 기다려도 짝이 길을 막고 있음 -> 다시 시도 1/2
+[INFO] [1798623312.650531732] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623336.649529080] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623368.049466287] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623372.249531336] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623400.249472207] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623430.449371727] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623494.049386681] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623519.649470134] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623520.849331450] [robot8.tactical_search]: [B13][robot8] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[INFO] [1798623521.649435421] [robot8.tactical_search]: [B13][robot8] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[INFO] [1798623522.649443211] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623528.586445722] [robot8.tactical_search]: [B01][robot8] 사건 발생 -> 순찰 때 본 곳을 지우고 처음부터 다시 확인
+[INFO] [1798623529.049477517] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623529.052556701] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 -141도 쪽을 봄
+[INFO] [1798623538.849463150] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623538.850710410] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 -141도 쪽을 봄
+[INFO] [1798623540.049544243] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623540.050949493] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 -141도 쪽을 봄
+[INFO] [1798623545.049551969] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623545.050830733] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 -141도 쪽을 봄
+[INFO] [1798623547.049470173] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623547.050686170] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 -141도 쪽을 봄
+[INFO] [1798623600.470009320] [robot8.tactical_search]: [수색][robot8] A 확인 63% -> (3.3, 2.2) 에서 96도
+[INFO] [1798623614.466939454] [robot8.tactical_search]: [수색][robot8] A 확인 97% -> (2.7, 1.0) 에서 -135도
+[INFO] [1798623628.065374681] [robot8.tactical_search]: [수색][robot8] A 에서 더 볼 곳 없음 (확인 98%)
+[INFO] [1798623628.851824272] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 미확인 쪽 주시 -> 아직 확인 안 된 126도 쪽을 봄
+[INFO] [1798623629.851842554] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 미확인 쪽 주시 -> 아직 확인 안 된 127도 쪽을 봄
+[INFO] [1798623630.851755170] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 미확인 쪽 주시 -> 아직 확인 안 된 127도 쪽을 봄
+[INFO] [1798623640.665968787] [robot8.tactical_search]: [수색][robot8] A 에서 더 볼 곳 없음 (확인 99%)
+[INFO] [1798623646.449614794] [robot8.tactical_search]: [B13][robot8] 짝의 길과 겹침, 짝이 먼저 지나감 -> 멈추고 양보
+[INFO] [1798623649.449365627] [robot8.tactical_search]: [B13][robot8] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[INFO] [1798623650.253007569] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 120도 쪽을 봄
+[INFO] [1798623659.649391582] [robot8.tactical_search]: [B13][robot8] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[INFO] [1798623659.652164187] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 124도 쪽을 봄
+[INFO] [1798623673.849396624] [robot8.tactical_search]: [B13][robot8] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[INFO] [1798623673.852082623] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 131도 쪽을 봄
+[INFO] [1798623700.851604631] [robot8.tactical_search]: [B07][robot8] 서 있는 동안 이동 끝 -> 아직 확인 안 된 -167도 쪽을 봄
