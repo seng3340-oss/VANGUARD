@@ -8,7 +8,12 @@ from .cam_sub import (
     subscribe_detection,
     subscribe_webcam,
 )
-from .task_client import END_SITUATION_SERVICE, EndSituationClient
+from .task_client import (
+    END_SITUATION_REQUEST_TOPIC,
+    END_SITUATION_RESPONSE_TOPIC,
+    EndSituationClient,
+    PendingEndSituation,
+)
 
 # 다른 패키지에서 사용할 토픽 이름, 자료형, 구독 기능을 공개한다.
 __all__ = [
@@ -20,6 +25,8 @@ __all__ = [
     "DetectionAwareWebcams",
     "subscribe_detection",
     "subscribe_webcam",
-    "END_SITUATION_SERVICE",
+    "END_SITUATION_REQUEST_TOPIC",
+    "END_SITUATION_RESPONSE_TOPIC",
     "EndSituationClient",
+    "PendingEndSituation",
 ]

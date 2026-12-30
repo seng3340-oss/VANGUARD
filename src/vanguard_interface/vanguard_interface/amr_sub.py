@@ -6,17 +6,16 @@ from functools import partial
 from types import MappingProxyType
 
 import rclpy
-from detecting_interfaces.msg import ThreatTrack, ThreatTrackArray
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rclpy.subscription import Subscription
-from rclpy.task import Future
 from sensor_msgs.msg import BatteryState, CompressedImage
 
 from vanguard_interface.cam_sub import DETECTION_TOPIC, subscribe_detection
-from vanguard_interface.task_client import EndSituationClient
+from vanguard_interface.cctv_protocol import LOST, DetectionSnapshot, DetectionTrack
+from vanguard_interface.task_client import EndSituationClient, PendingEndSituation
 
 
 @dataclass(frozen=True)
@@ -111,7 +110,7 @@ class AmrSubscriber(Node):
         self.latest_images: dict[str, CompressedImage] = {}
         self.latest_odometry: dict[str, Odometry] = {}
         self.latest_battery: dict[str, BatteryState] = {}
-        self.latest_detection: ThreatTrackArray | None = None
+        self.latest_detection: DetectionSnapshot | None = None
         self._end_situation_client = EndSituationClient(self)
 
         # 각 콜백에 로봇 이름을 연결해서 robot2와 robot8의 값을 따로 보관한다.
@@ -126,18 +125,21 @@ class AmrSubscriber(Node):
 
         subscribe_detection(self, on_detection=self.detection_callback)
 
-    def end_situation(self, situation_id: int) -> Future:
-        """호출자가 지정한 상황의 종료를 CCTV에 요청한다."""
-        return self._end_situation_client.request_end(situation_id)
+    def end_situation(
+        self, situation_id: int, *, request_id: str | None = None
+    ) -> PendingEndSituation:
+        """상황 종료 요청을 발행하고 두 식별자가 일치하는 응답을 기다린다."""
+        return self._end_situation_client.request_end(situation_id, request_id=request_id)
 
     @property
-    def valid_tracks(self) -> tuple[ThreatTrack, ...]:
-        """최신 배열에서 위치가 유효하고 추적 상실 상태가 아닌 항목을 반환한다."""
+    def valid_tracks(self) -> tuple[DetectionTrack, ...]:
+        """최신 배열에서 유효한 현재 위치를 가진 항목을 반환한다."""
         if self.latest_detection is None:
             return ()
+        # 추적 상실이나 위치 미확인 항목의 상태는 원본 배열에서 계속 확인할 수 있다.
         return tuple(
-            track for track in self.latest_detection.tracks
-            if track.position_valid and track.tracking_state != ThreatTrack.LOST
+            track for track in self.latest_detection["tracks"]
+            if track["position_valid"] and track["tracking_state"] != LOST
         )
 
     def image_callback(self, robot: str, message: CompressedImage) -> None:
@@ -158,8 +160,8 @@ class AmrSubscriber(Node):
             self.get_logger().info(f"{ROBOT_TOPICS[robot].battery} 첫 메시지를 수신했습니다.")
         self.latest_battery[robot] = message
 
-    def detection_callback(self, message: ThreatTrackArray) -> None:
-        """위치 유효 여부와 추적 상태가 포함된 최신 배열을 그대로 저장한다."""
+    def detection_callback(self, message: DetectionSnapshot) -> None:
+        """검증된 탐지 상태를 저장한다. 미수신을 종료로 처리하지 않는다."""
         if self.latest_detection is None:
             self.get_logger().info(f"{DETECTION_TOPIC} 첫 탐지 메시지를 수신했습니다.")
         self.latest_detection = message

@@ -11,8 +11,8 @@
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
 
-  <!-- CCTV와 동일한 탐지 메시지 및 상황 종료 서비스 타입을 사용한다. -->
-  <depend>detecting_interfaces</depend>
+  <!-- 탐지 상태와 종료 요청·응답은 표준 문자열 토픽으로 전달한다. -->
+  <exec_depend>std_msgs</exec_depend>
 
   <!-- 빌드 도구가 파이썬 패키지로 설치하도록 빌드 유형을 지정한다. -->
   <export>

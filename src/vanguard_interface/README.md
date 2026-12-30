@@ -4,11 +4,11 @@
 
 ## 실행
 
-저장소 루트에서 공통 타입 패키지와 Python 패키지를 빌드합니다. CCTV 팀과 Task 팀은 동일한 `detecting_interfaces` 정의를 사용합니다.
+저장소 루트에서 ROS 2 Jazzy의 표준 메시지를 사용하는 `ament_python` 패키지를 빌드합니다.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-up-to vanguard_interface
+colcon build --packages-select vanguard_interface
 source install/setup.bash
 ```
 
@@ -24,14 +24,15 @@ ros2 run vanguard_interface amr_sub
 | 이름 | 타입 | 방향 | 통신 설정 |
 |---|---|---|---|
 | `/cam1/rgb/compressed`, `/cam2/rgb/compressed` | `sensor_msgs/msg/CompressedImage` | CCTV → `cam_sub` | 최선형, 최신 1건, 휘발성 |
-| `/cam/detect` | `detecting_interfaces/msg/ThreatTrackArray` | CCTV → `cam_sub`, `amr_sub` | 신뢰성, 최신 1건, 휘발성 |
-| `/detecting/end_situation` | `detecting_interfaces/srv/EndSituation` | Task → CCTV | 서비스 기본 설정 |
+| `/cam/detect` | `std_msgs/msg/String` (JSON) | CCTV → `cam_sub`, `amr_sub` | 신뢰성, 최신 1건, 휘발성 |
+| `/detecting/end_situation` | `std_msgs/msg/String` (JSON) | Task → CCTV | 신뢰성, 최신 10건, 휘발성 |
+| `/detecting/end_situation/response` | `std_msgs/msg/String` (JSON) | CCTV → Task | 신뢰성, 최신 10건, 휘발성 |
 
-`amr_sub.latest_detection`에서 원본 배열과 각 항목의 추적 상태 및 경로를 읽을 수 있습니다. `amr_sub.valid_tracks`에는 `position_valid=true`이면서 `LOST` 상태가 아닌 위치만 포함됩니다. 상황 종료 성공 여부는 서비스 응답에서 확인합니다.
+`amr_sub.latest_detection`에서 검증된 JSON 객체의 `header`와 `tracks`를 읽을 수 있습니다. `amr_sub.valid_tracks`에는 `position_valid=true`이면서 `LOST` 상태가 아닌 위치만 포함됩니다. 유효하지 않은 위치의 추적 상태는 전체 배열에서 확인할 수 있습니다. 탐지 메시지가 끊겨도 상황 종료 여부는 정해지지 않습니다.
 
 ## 상황 종료 요청
 
-기존 `AmrSubscriber`를 사용하면 운영자가 선택한 활성 상황 ID로 `node.end_situation(situation_id)`를 호출합니다. 다른 Task 노드에 통합할 때는 `EndSituationClient(node)`를 노드 초기화 시 한 번 등록합니다.
+기존 `AmrSubscriber`에서는 운영자가 선택한 활성 상황 ID로 `node.end_situation(situation_id)`를 호출합니다. 다른 Task 노드에 통합할 때는 `EndSituationClient(node)`를 초기화 시 한 번 등록합니다. 응답 구독을 먼저 생성하므로 호출부는 ROS 노드 실행 중에 요청만 발행하면 됩니다.
 
 ```python
 from vanguard_interface.task_client import EndSituationClient
@@ -39,12 +40,16 @@ from vanguard_interface.task_client import EndSituationClient
 end_situation_client = EndSituationClient(node)
 
 # 운영자가 선택한 활성 상황 ID로 요청한다.
-future = end_situation_client.request_end(situation_id)
+pending = end_situation_client.request_end(situation_id)
+pending.future.add_done_callback(handle_end_response)
+
+# 대기 시간 안에 응답이 없어서 재시도하기로 결정했을 때만 같은 식별자를 사용한다.
+end_situation_client.request_end(pending.situation_id, request_id=pending.request_id)
 ```
 
-노드가 실행 중이면 응답이 도착한 뒤 `future.result()`에서 `success`와 `message`를 읽을 수 있습니다. 서버를 찾을 수 없는 경우 호출 시 오류가 발생합니다.
+응답의 `request_id`와 `situation_id`가 모두 일치하면 `pending.future.result()`에서 `success`와 `message`를 읽을 수 있습니다. 요청을 포기할 경우 `pending.future.cancel()`로 로컬 대기를 정리합니다. 타임아웃과 재시도 횟수는 호출부에서 정합니다.
 
-CCTV 노드와 Task 노드의 이름은 달라도 됩니다. 연결하려면 서비스의 전체 이름과 타입, 공통 ROS 환경이 맞아야 합니다. `/task_node`는 문서의 예시 이름입니다. 현재 클라이언트는 개발 중인 기존 `amr_sub`에 등록되어 있습니다.
+CCTV 노드와 Task 노드의 이름은 달라도 됩니다. 양쪽의 전체 토픽 이름, 메시지 타입, 호환되는 통신 설정과 ROS 환경을 맞춥니다. 현재 요청 발행자와 응답 구독자는 기존 `amr_sub`에 등록되어 있습니다.
 
 ## 로봇 토픽
 
