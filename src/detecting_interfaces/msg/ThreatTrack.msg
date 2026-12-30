@@ -1,0 +1,11 @@
+uint8 TRACKING=0
+uint8 OCCLUDED=1
+uint8 LOST=2
+uint64 situation_id
+uint64 global_id
+geometry_msgs/Point position
+bool position_valid
+builtin_interfaces/Time last_seen
+uint8 tracking_state
+float32 confidence
+geometry_msgs/PointStamped[] path

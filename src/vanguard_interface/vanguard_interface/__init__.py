@@ -1,4 +1,4 @@
-"""터틀봇과 웹캠 데이터 구독 및 탐지에 따른 영상 전환을 제공한다."""
+"""터틀봇과 CCTV 데이터 구독 및 상황 종료 요청을 제공한다."""
 
 from .amr_sub import ROBOT_TOPICS, RobotTopics, subscribe_robot
 from .cam_sub import (
@@ -8,6 +8,7 @@ from .cam_sub import (
     subscribe_detection,
     subscribe_webcam,
 )
+from .task_client import END_SITUATION_SERVICE, EndSituationClient
 
 # 다른 패키지에서 사용할 토픽 이름, 자료형, 구독 기능을 공개한다.
 __all__ = [
@@ -19,4 +20,6 @@ __all__ = [
     "DetectionAwareWebcams",
     "subscribe_detection",
     "subscribe_webcam",
+    "END_SITUATION_SERVICE",
+    "EndSituationClient",
 ]
