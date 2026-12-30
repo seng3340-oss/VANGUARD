@@ -61,6 +61,31 @@ CCTV 노드와 Task 노드의 이름은 달라도 됩니다. 양쪽의 전체 �
 
 로봇의 토픽 이름은 제공된 실기기 목록을 사용합니다. `Odometry.header.frame_id`를 위치의 기준으로 확인하고, `BatteryState.percentage`는 0부터 1 사이의 값으로 해석합니다.
 
+## 기존 FastAPI에 이벤트 저장
+
+`/events` 노드는 ROS 2 데이터를 구독하고 기존 FastAPI의 `POST /api/events`로 전송합니다. FastAPI는 기존 MongoDB 연결을 사용해 설정된 DB의 `events` 컬렉션에 저장합니다. 연결 URI에 DB 이름이 없으면 `vanguard.events`를 사용합니다.
+
+기존 백엔드 서버를 실행하고, 별도 터미널에서 ROS 워크스페이스를 빌드해 이벤트 노드를 시작합니다.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select vanguard_interface
+source install/setup.bash
+ros2 run vanguard_interface events
+```
+
+| 저장 대상 | 기본 동작 |
+|---|---|
+| `/cam/detect`와 상황 종료 요청·응답 | 수신한 탐지 스냅샷과 요청·응답 JSON을 기록합니다. |
+| `robot2`, `robot8`의 `odom`, `battery_state` | 수신한 메시지의 필드를 기록합니다. |
+| 두 CCTV와 두 로봇의 압축 영상 | 카메라별로 약 1초마다 프레임 시각, 포맷, 바이트 수를 기록합니다. |
+
+FastAPI 주소는 `api_url`로 지정합니다. 기본값은 `http://127.0.0.1:8000/api/events`입니다. 추가 토픽은 `extra_topics`에 `/토픽=패키지/msg/타입` 형식으로 쉼표로 구분해 넣습니다. 예를 들어 `--ros-args -p extra_topics:=/robot2/scan=sensor_msgs/msg/LaserScan`으로 지정할 수 있습니다.
+
+압축 영상 바이트까지 저장하려면 `--ros-args -p store_video_bytes:=true`를 사용합니다. 원본은 `payload.dataBase64`에 보관합니다. `video_interval_sec`와 `telemetry_interval_sec`를 각각 설정할 수 있고, 값을 `0.0`으로 두면 해당 종류의 수신 간격 제한을 해제합니다.
+
+HTTP 재시도 시 동일 이벤트 ID를 사용해 중복 저장을 방지합니다. 이벤트는 메모리에서 전송을 기다리므로 대기열이 찼거나 노드가 종료되면 미전송 데이터가 남을 수 있습니다. 전송 제한을 넘는 큰 이벤트는 로그에 남깁니다.
+
 ## 실기기 목록에서 확인되지 않은 항목
 
 | 회의 메모의 항목 | 확인할 내용 |
@@ -68,7 +93,6 @@ CCTV 노드와 Task 노드의 이름은 달라도 됩니다. 양쪽의 전체 �
 | `/{cam}/link` | 현장 상태와 상황 해제 기준을 합의합니다. |
 | `/map` | 지도 발행자와 지도 용도를 확인합니다. |
 | `/robot2/plan`, `/robot8/plan` | 내비게이션 실행 환경에서 실제 계획 경로 토픽을 확인합니다. |
-| `/events` | 이벤트 생산자와 저장 책임을 합의합니다. |
 | 배터리 10% 시 처리 | 저전력 시 동작은 담당 팀의 정책을 확인합니다. |
 
 ## 장비 시험용 Task Manager
