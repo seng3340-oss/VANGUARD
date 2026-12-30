@@ -1,4 +1,0 @@
-uint64 situation_id
----
-bool success
-string message
