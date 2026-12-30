@@ -1,0 +1,14 @@
+[project]
+name = "vanguard-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.170.2",
+    "fastapi-cli>=0.0.32,<1",
+    "pymongo==4.20.3",
+    "python-dotenv==1.2.5",
+    "uvicorn==0.58.0",
+]
+
+[tool.fastapi]
+entrypoint = "app.main:app"

@@ -24,6 +24,7 @@ setup(
         "console_scripts": [
             "cam_sub = vanguard_interface.cam_sub:main",
             "amr_sub = vanguard_interface.amr_sub:main",
+            "events = vanguard_interface.events:main",
         ],
     },
 )

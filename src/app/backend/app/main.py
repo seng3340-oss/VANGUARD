@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database.mongo import connect_mongo
+from app.routers.events import router as events_router
 from app.routers.robots import router as robots_router
 
 
@@ -20,6 +21,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="VANGUARD API", lifespan=lifespan)
 # 라우터를 등록하면 그 안의 GET /api/robots/status가 이 애플리케이션에 연결된다.
 app.include_router(robots_router)
+app.include_router(events_router)
 
 # 브라우저에서 포트 3000으로 띄운 Next.js가 포트 8000의 API를 읽을 수 있도록
 # 등록된 로컬 프런트엔드 주소의 교차 출처 GET 요청을 허용한다.
