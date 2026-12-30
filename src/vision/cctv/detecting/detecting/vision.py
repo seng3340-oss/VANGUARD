@@ -6,7 +6,7 @@ from .core import Track, valid_box
 from .map_core import Floor, MetricEstimator, sha
 
 class Vision:
-    def __init__(self, p):
+    def __init__(self, p, *, map_enabled=True):
         import cv2
         import numpy as np
         import yaml
@@ -14,8 +14,8 @@ class Vision:
         from ultralytics import YOLO
         self.cv, self.np = cv2, np
         self.p = p
-        self.floor = Floor(p["calibration"], p["map_yaml"], p["occlusion_roi"] or None, full_map=False)
-        self.est = MetricEstimator(self.floor)
+        self.floor = Floor(p["calibration"], p["map_yaml"], p["occlusion_roi"] or None, full_map=False) if map_enabled else None
+        self.est = MetricEstimator(self.floor) if self.floor is not None else None
         for name in ("person_model", "handgun_model"):
             if not Path(p[name]).is_file(): raise FileNotFoundError(p[name])
         if sha(p["person_model"]) != "a6d74eadcf034257640df73f60ac917f8423746b9c4c9dcb3651a037bb7d0fd9":
@@ -32,24 +32,33 @@ class Vision:
         cfg.update(track_high_thresh=.35, new_track_thresh=.45)
         self.cfg = str(Path(self.tmp.name)/"bot_t3.yaml")
         Path(self.cfg).write_text(yaml.safe_dump(cfg))
-        self.cap = cv2.VideoCapture(p["camera"])
+        self.cap = self.open_capture()
         if not self.cap.isOpened():
             self.close()
             raise RuntimeError("source unavailable")
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH,self.floor.size[0])
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT,self.floor.size[1])
-        self.cap.set(cv2.CAP_PROP_FPS,25)
         self.previous = None
         self.previous_time = None
         self.token = None
         self.history = []
         if p["show_gui"]:
-            cv2.namedWindow("CCTV lab")
+            try:
+                cv2.namedWindow("CCTV lab")
+            except Exception:
+                self.close()
+                raise
+
+    def open_capture(self):
+        """Live webcam path. Offline tests override this method."""
+        cap = self.cv.VideoCapture(self.p["camera"])
+        cap.set(self.cv.CAP_PROP_FRAME_WIDTH,self.floor.size[0])
+        cap.set(self.cv.CAP_PROP_FRAME_HEIGHT,self.floor.size[1])
+        cap.set(self.cv.CAP_PROP_FPS,25)
+        return cap
 
     def read(self):
         ok, frame = self.cap.read()
         if not ok: return None
-        if tuple(frame.shape[1::-1]) != self.floor.size:
+        if self.floor is not None and tuple(frame.shape[1::-1]) != self.floor.size:
             raise ValueError("native frame does not match calibration")
         return frame
 
@@ -70,10 +79,12 @@ class Vision:
         return tracks,objects
 
     def measure(self, now, active, tracks):
+        chosen=next((t for t in tracks if active and t.ident==active[1]),None)
+        if self.floor is None:
+            return chosen,None
         if active!=self.token:
             self.est.reset(); self.previous=None; self.previous_time=None; self.history=[]
             self.token=active
-        chosen=next((t for t in tracks if active and t.ident==active[1]),None)
         obs,why=self.floor.measurement(chosen.box if chosen else None,chosen.confidence if chosen else 0,
                                        self.previous,math.inf if self.previous_time is None else now-self.previous_time)
         r=self.est.step(now,active,active is not None,obs,why)
@@ -86,7 +97,7 @@ class Vision:
         self.history=self.history[-300:]
         return chosen,xy
 
-    def show(self,frame,tracks,objects,active):
+    def show(self,frame,tracks,objects,active,*,status=None):
         if not self.p["show_gui"]: return True
         cv=self.cv
         image=frame.copy()
@@ -99,8 +110,10 @@ class Vision:
             x1,y1,x2,y2=map(int,box)
             cv.rectangle(image,(x1,y1),(x2,y2),(0,160,255),2)
             cv.putText(image,f"object candidate {conf:.2f}",(x1,max(12,y1-3)),cv.FONT_HERSHEY_SIMPLEX,.45,(0,160,255),1)
-        cv.putText(image,"LAB ONLY | automatic selection | Q quit",(8,18),cv.FONT_HERSHEY_SIMPLEX,.44,(0,0,255),1)
+        cv.putText(image,status or "LAB ONLY | automatic selection | Q quit",(8,18),cv.FONT_HERSHEY_SIMPLEX,.44,(0,0,255),1)
         cv.imshow("CCTV lab",image)
+        if self.floor is None:
+            return cv.waitKey(1)&255 not in (ord("q"),27)
         raster=cv.cvtColor(self.floor.raster,cv.COLOR_GRAY2BGR)
         raster=cv.resize(raster,None,fx=5,fy=5,interpolation=cv.INTER_NEAREST)
         previous=None
@@ -116,5 +129,9 @@ class Vision:
     def close(self):
         if hasattr(self,"cap"): self.cap.release()
         if hasattr(self,"tmp"): self.tmp.cleanup()
-        if self.p["show_gui"]: self.cv.destroyAllWindows()
+        if self.p["show_gui"]:
+            try:
+                self.cv.destroyAllWindows()
+            except self.cv.error:
+                pass
 

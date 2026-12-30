@@ -94,3 +94,35 @@ python -m compileall -q detecting
 ```
 ROS, CUDA 없이 상태와 기하학 검증. 실제 ROS 빌드, 토픽 주기, 모델 실시간 속도는 노트북에서 검증 필요.
 
+
+## 로컬 동영상 재생 테스트 (ROS 미사용)
+
+실제 노드의 웹캠 입력은 변경하지 않는다. 별도 모듈 `detecting.video_test`로 영상 파일을 재생해
+동일한 YOLO 모델, BoT-SORT, 최초 1회 선택 및 ID 고정 로직을 검증한다.
+기존 모델 가중치 해시 검사와 추론 설정도 그대로 적용한다.
+
+VANGUARD 디렉터리에서 기존 CUDA/Ultralytics/OpenCV 가상환경을 활성화한 후:
+
+```bash
+cd src/vision/cctv/detecting
+R="$HOME/ROKEY_Webcam"
+VIDEO="$HOME/Videos/test.mp4"  # 실제 파일 경로로 변경
+
+python -m detecting.video_test \
+  --video "$VIDEO" \
+  --person-model "$R/training_ws/runs/train/crowdhuman_v2_e50/weights/best.pt" \
+  --handgun-model "$R/training_ws/runs/train/handgun_v1_yolo11s_e50/weights/best.pt" \
+  --device 0 \
+  --report "runs/video_test_$(date +%Y%m%d_%H%M%S).jsonl"
+```
+
+- 지도 없이 검출, 최초 선정, 추적 상태만 확인한다. 지도 좌표 유효 값은 발행하지 않는다.
+- Homography 및 Kalman Filter도 확인하려면 위 명령어 뒤에 `--calibration`과 `--map-yaml`을 함께 추가한다.
+  영상의 실제 촬영 카메라 위치와 해상도가 캘리브레이션과 동일해야 한다.
+- GUI: 선택된 ID는 녹색 SELECTED, 상태는 상단 표시. Q 또는 Esc를 누르면 종료한다.
+- `--no-gui`: 화면 없이 시험. `--max-frames 300`: 최대 300프레임 처리.
+- `--fps`: 영상 FPS 메타데이터가 틀렸거나 누락된 경우 직접 설정.
+- 프레임 시간은 원본의 명목 FPS로 계산하며, 실제 GPU 처리 지연은 JSONL의 processing_ms로 별도 기록한다.
+- JSONL은 프레임별 선택 ID, 검출 수, 추적 상태, 유효 위치 및 좌표, 처리 시간, 경로를 포함한다.
+- 동일 파일에 덮어쓰지 않는다. 종료 시 프레임 수, 선택 횟수, 마지막 상태 및 처리 FPS가 출력된다.
+- 동영상 테스트에서는 ROS 노드 및 통신을 실행하지 않으며, 하나의 영상에서는 상황 종료 없이 최초 선택만 유지한다.
