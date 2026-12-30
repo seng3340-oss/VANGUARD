@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-workstation: #cfd7e3;
+  --color-steel: #1c2738;
+  --color-panel-head: #eaf0f5;
+  --color-panel-border: #a8b7c5;
+  --color-blueprint: #132636;
+  --color-video: #131c2b;
+  --animate-site-alarm: site-alarm 1.35s ease-in-out infinite;
+  --animate-alarm-ring: alarm-ring 1.35s ease-out infinite;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  @keyframes site-alarm {
+    50% { background-color: #b91c1c; border-color: #fca5a5; }
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  @keyframes alarm-ring {
+    from { r: 16px; opacity: .9; }
+    to { r: 31px; opacity: 0; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  body {
+    @apply bg-workstation font-sans text-xs text-slate-900;
+    color-scheme: light;
+  }
+
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+
+  :where(button, input, [tabindex]):focus-visible {
+    @apply outline-2 outline-offset-2 outline-sky-600;
+  }
+}
+
+@utility blueprint-grid {
+  background-image: radial-gradient(#365063 .8px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+@utility camera-backdrop {
+  background:
+    repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 45%, #304258, #0e1728 78%);
+}
+
+@utility signal-noise {
+  background: repeating-linear-gradient(transparent 0 2px, #cbd5e126 2px 4px);
 }
