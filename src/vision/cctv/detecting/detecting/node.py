@@ -12,10 +12,10 @@ from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
 from .core import Session
 
-DEFAULTS = dict(mode="fake", interface="json", camera=2, video="", device="0",
+DEFAULTS = dict(mode="fake", interface="json", camera=2, device="0",
                 person_model="", handgun_model="", calibration="", map_yaml="", occlusion_roi="",
                 person_conf=.1, person_iou=.7, object_conf=.35,
-                confirm_geometry=False, allow_lab_network=False)
+                confirm_geometry=False, allow_lab_network=False, show_gui=True)
 
 def qos(reliability, depth):
     return QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=depth,
@@ -141,6 +141,9 @@ class Detecting(Node):
                     if ok:self.cache_image(jpeg.tobytes(),ns)
                     tracks,objects=vision.infer(frame)
                     with self.lock:
+                        selected=self.session.consider(tracks,objects,now,ns)
+                        if selected is not None:
+                            self.get_logger().info(f"Selected person tracking ID {selected}")
                         token=self.session.active
                         eligible=None if self.session.lost else token
                     chosen,xy=vision.measure(now,eligible,tracks)
@@ -148,12 +151,6 @@ class Detecting(Node):
                         if self.session.active==token:
                             self.session.update(now,ns,chosen.ident if chosen else None,xy,chosen is not None)
                     if not vision.show(frame,tracks,objects,eligible):break
-                    click=vision.clicked;vision.clicked=None
-                    if click is not None:
-                        selected=next((x for x in tracks if x.ident==click),None)
-                        # Operator explicitly selects consenting demo actor. No auto association.
-                        if selected is not None:
-                            with self.lock:self.session.start(click,now,ns,0.0)
         except Exception as exc:
             self.worker_error=str(exc)
             self.get_logger().error(f"capture/inference stopped: {exc}")
@@ -193,3 +190,4 @@ def main(args=None):
         if node is not None:
             node.close();node.destroy_node()
         rclpy.try_shutdown()
+
