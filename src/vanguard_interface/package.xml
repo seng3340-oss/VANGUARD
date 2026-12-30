@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>vanguard_interface</name>
+  <version>0.1.0</version>
+  <description>터틀봇과 웹캠 데이터 구독 및 탐지에 따른 영상 전환을 제공한다.</description>
+  <maintainer email="lee@todo.todo">Lee</maintainer>
+  <license>TODO: License declaration</license>
+
+  <!-- 기존 노드에 구독을 등록하고 영상, 배터리, 오도메트리 메시지를 읽는 데 필요한 의존성이다. -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+
+  <!-- 탐지 토픽의 메시지 타입을 불러오는 데 사용한다. -->
+  <exec_depend>rosidl_runtime_py</exec_depend>
+
+  <!-- 빌드 도구가 파이썬 패키지로 설치하도록 빌드 유형을 지정한다. -->
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
