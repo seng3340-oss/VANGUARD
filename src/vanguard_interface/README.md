@@ -1,6 +1,34 @@
 # VANGUARD TurtleBot ROS 2 인터페이스
 
-기존 `rclpy.Node`에서 `robot2`, `robot8`의 장비 데이터와 `cam1`, `cam2`의 압축 영상을 읽는 ROS 2 Jazzy용 `ament_python` 라이브러리입니다. 호출부가 노드 생성, 실행, 종료를 담당합니다.
+`robot2`, `robot8`의 장비 데이터와 `cam1`, `cam2`의 압축 영상을 읽는 ROS 2 Jazzy용 `ament_python` 패키지입니다.
+
+## 코드 위치
+
+| 파일 | 역할 |
+|---|---|
+| `vanguard_interface/amr_sub.py` | 터틀봇 데이터와 CCTV 탐지를 받는 `AmrSubscriber(Node)`와 `main()` |
+| `vanguard_interface/cam_sub.py` | CCTV 영상 구독을 전환하는 `CameraSubscriber(Node)`와 `main()` |
+
+## 실행
+
+저장소 루트에서 ROS 2 Jazzy 환경을 불러오고 패키지를 빌드합니다.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select vanguard_interface
+source install/setup.bash
+```
+
+두 명령은 별도 터미널에서 실행합니다. 같은 빌드 환경을 각 터미널에 불러옵니다.
+
+```bash
+ros2 run vanguard_interface cam_sub
+ros2 run vanguard_interface amr_sub
+```
+
+`cam_sub`는 CCTV 영상과 탐지에 따른 영상 구독 전환을 담당합니다. `amr_sub`는 두 로봇의 영상·오도메트리·배터리와 `/cam/detect` 원본 메시지를 받습니다. 두 노드는 처음 수신한 메시지를 로그로 알리고 최신 메시지를 보관합니다.
+
+탐지 메시지 타입은 기본적으로 발행자가 공개한 타입을 사용합니다. CCTV 팀에서 타입을 확인한 뒤에는 두 실행 명령에 `--ros-args -p detection_msg_type:=<패키지>/msg/<이름>`을 추가해 시작과 동시에 구독을 등록할 수 있습니다.
 
 ## 연결한 토픽
 
@@ -25,10 +53,11 @@
 
 ## 기존 노드에서 사용
 
-빌드 후 호출하는 ROS 패키지에서 `vanguard_robot_interface`를 실행 의존성으로 선언합니다. 아래는 호출부가 이미 보유한 `node`와 콜백을 사용하는 예시입니다. 필요한 데이터의 콜백만 넘겨도 됩니다.
+빌드 후 호출하는 ROS 패키지에서 `vanguard_interface`를 실행 의존성으로 선언합니다. 아래는 호출부가 이미 보유한 `node`와 콜백을 사용하는 예시입니다. 필요한 데이터의 콜백만 넘겨도 됩니다.
 
 ```python
-from vanguard_robot_interface import subscribe_robot, subscribe_webcam
+from vanguard_interface.amr_sub import subscribe_robot
+from vanguard_interface.cam_sub import DetectionAwareWebcams
 
 robot2_subscriptions = subscribe_robot(
     node,
@@ -42,39 +71,40 @@ robot8_subscriptions = subscribe_robot(
     "robot8",
     on_battery=handle_robot8_battery,
 )
-cam1_subscription = subscribe_webcam(node, "cam1", on_image=handle_cam1_image)
-cam2_subscription = subscribe_webcam(node, "cam2", on_image=handle_cam2_image)
+webcams = DetectionAwareWebcams(
+    node,
+    on_cam1_image=handle_cam1_image,
+    on_cam2_image=handle_cam2_image,
+    on_detection=handle_detection,
+    detection_timeout_sec=2.0,
+)
 ```
 
-## 상황 상태 발행과 탐지 알림 수신 확인
+### 탐지에 따른 영상 구독 전환
 
-| 이름 | 메시지 또는 서비스 타입 | 역할 |
-|---|---|---|
-| `/situation/active` | `std_msgs/msg/Bool` | 상황을 시작할 때 `true`, 종료할 때 `false`를 발행합니다. |
-| `/situation/detection_ack` | `std_srvs/srv/Trigger` | 탐지 알림 요청에 `success: true`와 “탐지 알림을 수신했습니다.”로 응답합니다. |
+1. 시작할 때 `/cam1/rgb/compressed`와 `/cam2/rgb/compressed`를 구독합니다.
+2. CCTV가 발행하는 `/cam/detect` 메시지가 들어오면 이 객체가 등록한 영상 구독 두 개를 해제합니다.
+3. 마지막 탐지 메시지 이후 `detection_timeout_sec` 동안 새 메시지가 없으면 두 영상 구독을 다시 등록합니다. 기본값은 2초입니다.
 
-기존 노드에서 발행 객체와 서비스 서버를 한 번 등록합니다. 시작과 종료는 각각 상태를 결정하는 위치에서 호출합니다.
+`/cam/detect`의 메시지 타입은 발행자가 ROS 그래프에 알린 타입을 사용합니다. 커스텀 타입이면 구독하는 환경에도 같은 메시지 패키지가 설치되어 있어야 합니다. 타입이 정해져 있으면 `detection_msg_type` 인자로 해당 메시지 클래스를 전달할 수 있습니다.
+
+탐지 메시지가 한 번만 들어오면 기본 2초 뒤에 영상이 복구됩니다. 영상 구독을 계속 해제하려면 탐지 중에만 대기 시간보다 짧은 간격으로 탐지 메시지를 발행해야 합니다. 이 객체를 사용하면 두 영상에 대해 별도로 `subscribe_webcam()`을 호출할 필요가 없습니다. 필요할 때 `webcams.close()`로 이 객체가 등록한 타이머와 구독을 정리합니다.
+
+## AMR에서 탐지 메시지 받기
+
+AMR 노드는 CCTV가 발행하는 `/cam/detect`를 같은 이름과 타입으로 직접 구독합니다. `detection_msg_type`에는 CCTV에서 사용하는 실제 메시지 클래스를 전달합니다.
 
 ```python
-from vanguard_robot_interface import SituationPublisher, create_detection_ack_service
+from vanguard_interface.cam_sub import subscribe_detection
 
-situation = SituationPublisher(node)
-detection_ack_service = create_detection_ack_service(node)
-
-# 상황을 시작하기로 결정한 코드에서 호출한다.
-situation.start()
-
-# 이후 상황을 종료하기로 결정한 코드에서 호출한다.
-situation.end()
+detection_subscription = subscribe_detection(
+    amr_node,
+    detection_msg_type,
+    on_detection=handle_detection,
+)
 ```
 
-탐지 코드는 아래 서비스와 같은 이름·타입으로 호출합니다. 서비스 이름은 등록할 때 `service_name` 인자로 바꿀 수 있습니다.
-
-```bash
-ros2 service call /situation/detection_ack std_srvs/srv/Trigger "{}"
-```
-
-응답은 탐지 알림 요청의 수신 확인입니다. 탐지 대상 정보가 필요하면 요청 필드를 가진 서비스 타입을 합의해야 합니다. 상황 상태는 호출부가 `start()` 또는 `end()`를 호출할 때 바뀝니다.
+같은 AMR 노드에서 `DetectionAwareWebcams`로 영상 구독 전환도 처리한다면, 그 객체의 `on_detection`에 AMR 처리 함수를 등록하면 됩니다. 두 방식 모두 CCTV가 보낸 메시지를 원래 타입과 내용으로 처리 함수에 전달합니다.
 
 ## 실기기 목록에서 확인되지 않은 항목
 

@@ -3,7 +3,7 @@
 from setuptools import setup
 
 
-package_name = "vanguard_robot_interface"
+package_name = "vanguard_interface"
 
 setup(
     name=package_name,
@@ -18,6 +18,12 @@ setup(
     install_requires=["setuptools"],
     maintainer="Lee",
     maintainer_email="lee@todo.todo",
-    description="터틀봇과 웹캠 데이터 구독, 상황 상태 발행, 탐지 알림 수신 확인을 제공한다.",
+    description="터틀봇과 웹캠 데이터 구독 및 탐지에 따른 영상 전환을 제공한다.",
     license="TODO: License declaration",
+    entry_points={
+        "console_scripts": [
+            "cam_sub = vanguard_interface.cam_sub:main",
+            "amr_sub = vanguard_interface.amr_sub:main",
+        ],
+    },
 )

@@ -1,18 +1,25 @@
-"""터틀봇 데이터와 웹캠 영상을 기존 ROS 2 노드에서 구독한다.
-
-호출하는 코드가 노드를 생성하고 실행 및 종료를 담당한다. 이 모듈은 전달받은
-노드에 구독만 등록하므로 기존 장비 노드의 발행 설정을 바꿀 필요가 없다.
-"""
+"""두 터틀봇의 장비 데이터와 CCTV 탐지 메시지를 구독한다."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 
+import rclpy
 from nav_msgs.msg import Odometry
+from rclpy.clock import Clock, ClockType
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rclpy.subscription import Subscription
+from rosidl_runtime_py.utilities import get_message
 from sensor_msgs.msg import BatteryState, CompressedImage
+
+from vanguard_interface.cam_sub import (
+    DETECTION_TOPIC,
+    discover_detection_subscription,
+    subscribe_detection,
+)
 
 
 @dataclass(frozen=True)
@@ -41,38 +48,6 @@ ROBOT_TOPICS = MappingProxyType({
         battery="/robot8/battery_state",
     ),
 })
-
-
-# 회의에서 정한 웹캠 영상의 절대 토픽 이름이다.
-WEBCAM_IMAGE_TOPICS = MappingProxyType({
-    "cam1": "/cam1/rgb/compressed",
-    "cam2": "/cam2/rgb/compressed",
-})
-
-
-def subscribe_webcam(
-    node: Node,
-    camera: str,
-    *,
-    on_image: Callable[[CompressedImage], None],
-    image_qos: QoSProfile | int = qos_profile_sensor_data,
-) -> Subscription:
-    """기존 노드에 지정한 웹캠의 압축 영상 구독을 등록한다.
-
-    camera에 cam1, cam2 또는 앞에 슬래시가 붙은 이름을 전달한다.
-    on_image는 압축 영상 메시지를 하나씩 받는 콜백이다.
-    image_qos의 기본값은 센서 데이터용 프로필이며, 웹캠 발행 설정에 맞춰
-    통신 품질 프로필이나 메시지 보관 깊이를 지정할 수 있다.
-
-    반환되는 객체는 구독을 관리하는 데 사용한다. 실제 영상은 기존 노드가
-    실행되는 동안 on_image로 전달된다. 지원하지 않는 웹캠 이름에는
-    ValueError가 발생한다.
-    """
-    # 슬래시 유무와 관계없이 같은 웹캠을 선택한다.
-    topic = WEBCAM_IMAGE_TOPICS.get(camera.removeprefix("/"))
-    if topic is None:
-        raise ValueError(f"지원하지 않는 웹캠 이름입니다: {camera!r}. cam1 또는 cam2를 사용하세요.")
-    return node.create_subscription(CompressedImage, topic, on_image, image_qos)
 
 
 def subscribe_robot(
@@ -129,3 +104,82 @@ def subscribe_robot(
         raise
 
     return tuple(subscriptions)
+
+
+class AmrSubscriber(Node):
+    """두 로봇의 최신 데이터와 CCTV 탐지 원본을 받는 독립 실행 노드다."""
+
+    def __init__(self) -> None:
+        super().__init__("amr_sub")
+        self.latest_images: dict[str, CompressedImage] = {}
+        self.latest_odometry: dict[str, Odometry] = {}
+        self.latest_battery: dict[str, BatteryState] = {}
+        self.latest_detection: object | None = None
+
+        # 각 콜백에 로봇 이름을 연결해서 robot2와 robot8의 값을 따로 보관한다.
+        for robot in ROBOT_TOPICS:
+            subscribe_robot(
+                self,
+                robot,
+                on_image=partial(self.image_callback, robot),
+                on_odometry=partial(self.odometry_callback, robot),
+                on_battery=partial(self.battery_callback, robot),
+            )
+
+        message_type = self.declare_parameter("detection_msg_type", "").value
+        if message_type:
+            subscribe_detection(self, get_message(message_type), on_detection=self.detection_callback)
+        else:
+            # CCTV가 나중에 켜지는 경우에도 타입을 찾을 수 있도록 주기적으로 확인한다.
+            self.detection_timer = self.create_timer(
+                0.1, self.connect_detection, clock=Clock(clock_type=ClockType.STEADY_TIME)
+            )
+
+    def connect_detection(self) -> None:
+        """실제 CCTV 타입으로 구독이 등록되면 발행자 검색을 멈춘다."""
+        subscription = discover_detection_subscription(self, on_detection=self.detection_callback)
+        if subscription is not None:
+            self.detection_timer.cancel()
+
+    def image_callback(self, robot: str, message: CompressedImage) -> None:
+        """로봇별 최신 압축 영상을 저장한다."""
+        if robot not in self.latest_images:
+            self.get_logger().info(f"{ROBOT_TOPICS[robot].image} 첫 영상을 수신했습니다.")
+        self.latest_images[robot] = message
+
+    def odometry_callback(self, robot: str, message: Odometry) -> None:
+        """로봇별 최신 오도메트리 메시지를 원래 좌표계 정보와 함께 저장한다."""
+        if robot not in self.latest_odometry:
+            self.get_logger().info(f"{ROBOT_TOPICS[robot].odometry} 첫 메시지를 수신했습니다.")
+        self.latest_odometry[robot] = message
+
+    def battery_callback(self, robot: str, message: BatteryState) -> None:
+        """로봇별 최신 배터리 상태를 저장한다."""
+        if robot not in self.latest_battery:
+            self.get_logger().info(f"{ROBOT_TOPICS[robot].battery} 첫 메시지를 수신했습니다.")
+        self.latest_battery[robot] = message
+
+    def detection_callback(self, message: object) -> None:
+        """CCTV가 발행한 최신 탐지 메시지를 그대로 저장한다."""
+        if self.latest_detection is None:
+            self.get_logger().info(f"{DETECTION_TOPIC} 첫 탐지 메시지를 수신했습니다.")
+        self.latest_detection = message
+
+
+def main(args: list[str] | None = None) -> None:
+    """ROS 2를 초기화하고 AMR 구독 노드를 실행한 뒤 정리한다."""
+    rclpy.init(args=args)
+    node = None
+    try:
+        node = AmrSubscriber()
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        if node is not None:
+            node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()
