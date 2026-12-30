@@ -63,7 +63,7 @@ export default function Dashboard() {
           <EventPanels events={state.events} videos={state.videos} selectedEvent={selectedEvent} onInspect={inspectEvent} />
           <AlarmPanel alarm={state.alarm} onAcknowledge={() => dispatch({ type: "ack", now: Date.now() })}
             onDispatch={() => dispatch({ type: "amr", detail: amrSearchUpdate, now: Date.now() })} />
-          <RobotPanel status={state.robots} onSelect={(id) => selectDevice(id, true)} />
+          <RobotPanel onSelect={(id) => selectDevice(id, true)} />
         </aside>
       </main>
     </div>

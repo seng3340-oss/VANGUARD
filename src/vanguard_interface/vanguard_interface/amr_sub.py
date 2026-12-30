@@ -6,20 +6,17 @@ from functools import partial
 from types import MappingProxyType
 
 import rclpy
+from detecting_interfaces.msg import ThreatTrack, ThreatTrackArray
 from nav_msgs.msg import Odometry
-from rclpy.clock import Clock, ClockType
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rclpy.subscription import Subscription
-from rosidl_runtime_py.utilities import get_message
+from rclpy.task import Future
 from sensor_msgs.msg import BatteryState, CompressedImage
 
-from vanguard_interface.cam_sub import (
-    DETECTION_TOPIC,
-    discover_detection_subscription,
-    subscribe_detection,
-)
+from vanguard_interface.cam_sub import DETECTION_TOPIC, subscribe_detection
+from vanguard_interface.task_client import EndSituationClient
 
 
 @dataclass(frozen=True)
@@ -114,7 +111,8 @@ class AmrSubscriber(Node):
         self.latest_images: dict[str, CompressedImage] = {}
         self.latest_odometry: dict[str, Odometry] = {}
         self.latest_battery: dict[str, BatteryState] = {}
-        self.latest_detection: object | None = None
+        self.latest_detection: ThreatTrackArray | None = None
+        self._end_situation_client = EndSituationClient(self)
 
         # 각 콜백에 로봇 이름을 연결해서 robot2와 robot8의 값을 따로 보관한다.
         for robot in ROBOT_TOPICS:
@@ -126,20 +124,21 @@ class AmrSubscriber(Node):
                 on_battery=partial(self.battery_callback, robot),
             )
 
-        message_type = self.declare_parameter("detection_msg_type", "").value
-        if message_type:
-            subscribe_detection(self, get_message(message_type), on_detection=self.detection_callback)
-        else:
-            # CCTV가 나중에 켜지는 경우에도 타입을 찾을 수 있도록 주기적으로 확인한다.
-            self.detection_timer = self.create_timer(
-                0.1, self.connect_detection, clock=Clock(clock_type=ClockType.STEADY_TIME)
-            )
+        subscribe_detection(self, on_detection=self.detection_callback)
 
-    def connect_detection(self) -> None:
-        """실제 CCTV 타입으로 구독이 등록되면 발행자 검색을 멈춘다."""
-        subscription = discover_detection_subscription(self, on_detection=self.detection_callback)
-        if subscription is not None:
-            self.detection_timer.cancel()
+    def end_situation(self, situation_id: int) -> Future:
+        """호출자가 지정한 상황의 종료를 CCTV에 요청한다."""
+        return self._end_situation_client.request_end(situation_id)
+
+    @property
+    def valid_tracks(self) -> tuple[ThreatTrack, ...]:
+        """최신 배열에서 위치가 유효하고 추적 상실 상태가 아닌 항목을 반환한다."""
+        if self.latest_detection is None:
+            return ()
+        return tuple(
+            track for track in self.latest_detection.tracks
+            if track.position_valid and track.tracking_state != ThreatTrack.LOST
+        )
 
     def image_callback(self, robot: str, message: CompressedImage) -> None:
         """로봇별 최신 압축 영상을 저장한다."""
@@ -159,8 +158,8 @@ class AmrSubscriber(Node):
             self.get_logger().info(f"{ROBOT_TOPICS[robot].battery} 첫 메시지를 수신했습니다.")
         self.latest_battery[robot] = message
 
-    def detection_callback(self, message: object) -> None:
-        """CCTV가 발행한 최신 탐지 메시지를 그대로 저장한다."""
+    def detection_callback(self, message: ThreatTrackArray) -> None:
+        """위치 유효 여부와 추적 상태가 포함된 최신 배열을 그대로 저장한다."""
         if self.latest_detection is None:
             self.get_logger().info(f"{DETECTION_TOPIC} 첫 탐지 메시지를 수신했습니다.")
         self.latest_detection = message

@@ -2,7 +2,7 @@
 <package format="3">
   <name>vanguard_interface</name>
   <version>0.1.0</version>
-  <description>터틀봇과 웹캠 데이터 구독 및 탐지에 따른 영상 전환을 제공한다.</description>
+  <description>터틀봇과 CCTV 데이터 구독 및 상황 종료 요청을 제공한다.</description>
   <maintainer email="lee@todo.todo">Lee</maintainer>
   <license>TODO: License declaration</license>
 
@@ -11,8 +11,8 @@
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
 
-  <!-- 탐지 토픽의 메시지 타입을 불러오는 데 사용한다. -->
-  <exec_depend>rosidl_runtime_py</exec_depend>
+  <!-- CCTV와 동일한 탐지 메시지 및 상황 종료 서비스 타입을 사용한다. -->
+  <depend>detecting_interfaces</depend>
 
   <!-- 빌드 도구가 파이썬 패키지로 설치하도록 빌드 유형을 지정한다. -->
   <export>

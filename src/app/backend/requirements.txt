@@ -1,0 +1,4 @@
+fastapi==0.170.2
+pymongo==4.20.3
+python-dotenv==1.2.5
+uvicorn==0.58.0
