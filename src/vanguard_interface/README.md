@@ -70,3 +70,31 @@ CCTV 노드와 Task 노드의 이름은 달라도 됩니다. 양쪽의 전체 �
 | `/robot2/plan`, `/robot8/plan` | 내비게이션 실행 환경에서 실제 계획 경로 토픽을 확인합니다. |
 | `/events` | 이벤트 생산자와 저장 책임을 합의합니다. |
 | 배터리 10% 시 처리 | 저전력 시 동작은 담당 팀의 정책을 확인합니다. |
+
+## 장비 시험용 Task Manager
+
+`task_manager`는 CCTV 세션의 활성 상태를 관찰한다. 물리 도킹 사이클의 시작 입력은 운영자가 발행하는 독립적인 장비 시험 요청이다. `robot2`와 `robot8`에서 각각 Create 3의 `dock`, `undock` 액션 서버와 `dock_status` 발행기가 실행 중이어야 한다. ROS 환경은 각 장비의 실제 설정을 사용한다.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select detecting vanguard_interface
+source install/setup.bash
+ros2 launch vanguard_interface docking_task.launch.py
+```
+
+| 토픽 | 방향 | 타입 및 의미 |
+| --- | --- | --- |
+| `/cam/detect` | CCTV → Task Manager | String JSON, 세션 상태 관찰 |
+| `/equipment_test/start` | CCTV PC의 cctv_equipment_test → Task Manager | Empty, 장비 시험 한 건 시작 |
+| `/{robot}/task/command` | Task Manager → 도킹 어댑터 | String, 시험 ID와 동작(undock 또는 dock) |
+| `/{robot}/task/result` | 도킹 어댑터 → Task Manager | String, 시험 ID·동작·결과(done 또는 failed) |
+| `/{robot}/dock_status` | 베이스 → Task Manager | irobot_create_msgs/msg/DockStatus, 실제 도킹 상태 |
+| `/task/status` | Task Manager → 운영자 | String, 시험 ID와 undock → holding → dock → both_docked 진행 상태 또는 fault |
+
+다른 터미널에서 같은 ROS 환경을 불러온 뒤 `ros2 topic echo /task/status`로 진행 상태를 확인한다. 두 대가 도킹되어 있고 어댑터가 연결된 상태에서 CCTV PC의 터미널에서 운영자가 아래 1회 발행기를 실행하면 **연결된 장비가 실제로 움직인다.**
+
+```bash
+ros2 run detecting cctv_equipment_test
+```
+
+Task Manager는 각 로봇이 언도킹에 성공하고 두 대의 최신 도킹 상태가 모두 해제로 확인된 시점부터 자체 시계로 15초를 센다. 이후 두 대에 도킹을 요청하고 성공 응답과 최신 상태를 확인해 완료를 발행한다. 대기 중에는 추가 시험 요청을 무시한다. 동작별 제한 시간은 기본 150초(`motion_timeout_sec`)다. 한 대의 실패나 시간 초과는 fault로 기록한다. 한 대만 언도킹한 경우 운영자가 양쪽 상태를 확인·복구한 뒤 노드를 재시작한다. CCTV 세션 종료는 별도 운영 절차다.

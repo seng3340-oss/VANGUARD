@@ -13,6 +13,7 @@ setup(
         # 패키지 검색용 표시 파일과 ROS 2 명세 파일을 설치 공간에 복사한다.
         ("share/ament_index/resource_index/packages", [f"resource/{package_name}"]),
         (f"share/{package_name}", ["package.xml"]),
+        (f"share/{package_name}/launch", ["launch/docking_task.launch.py"]),
     ],
     # ROS 메시지와 구독에 필요한 의존성은 패키지 명세 파일에 선언한다.
     install_requires=["setuptools"],
@@ -22,6 +23,8 @@ setup(
     license="TODO: License declaration",
     entry_points={
         "console_scripts": [
+            "task_manager = vanguard_interface.docking_task:task_main",
+            "dock_adapter = vanguard_interface.docking_task:adapter_main",
             "cam_sub = vanguard_interface.cam_sub:main",
             "amr_sub = vanguard_interface.amr_sub:main",
         ],

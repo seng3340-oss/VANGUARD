@@ -7,6 +7,10 @@
   <license>TODO: License declaration</license>
 
   <!-- 기존 노드에 구독을 등록하고 영상, 배터리, 오도메트리 메시지를 읽는 데 필요한 의존성이다. -->
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>irobot_create_msgs</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
