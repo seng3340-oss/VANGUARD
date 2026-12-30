@@ -1,0 +1,349 @@
+"""임무 상태 머신의 분기 B01~B15. 시험 이름의 번호가 설계도, 코드 주석, 로그의 번호와 같다."""
+import re
+
+import pytest
+
+from swat_tactics.core.entry import cross_entry_pose
+from swat_tactics.core.geometry import Pose
+from swat_tactics.core.mission_logic import BRANCHES, JOIN_TIMEOUT, PICK_GAP, STACK_TIMEOUT, Mode, State, Status, TaskType
+
+
+def go(crew, mode=None):
+    crew.m.start_patrol()
+    crew.step()
+    assert crew.m.declare(11., 1.5)
+    if mode:
+        crew.mode(mode)
+    return crew
+
+
+def test_모드1_두_대가_따로_순찰(crew, site):
+    crew.m.start_patrol()
+    for _ in range(12):
+        crew.step()
+    tasks = {r: [h for h in crew.history if h[1] == r and h[3] == '순찰'] for r in crew.m.robots}
+    assert crew.m.mode_number == 1 and all(len(t) > 3 for t in tasks.values())
+
+
+def test_B01_선포_전에는_순찰_선포하면_출동(crew):
+    crew.m.start_patrol()
+    for _ in range(50):
+        crew.step()
+    assert crew.m.mode == Mode.PATROL
+    crew.m.declare(11., 1.5)
+    assert crew.has('[B01]') and crew.m.mode == Mode.STACK
+    assert not crew.m.declare(1., 1.)                                       # 임무 중에는 다시 받지 않는다
+
+
+def test_B02_목표에_가까운_큰_방부터_그_안의_작은_방_순서(crew):
+    go(crew, 'REPORT')
+    assert crew.m.done == ['B', 'B1', 'A', 'A1']
+
+
+def test_B03_한_대만_도착하면_기다린다(crew):
+    crew.answer['robot2', TaskType.GOTO] = State.RUNNING
+    go(crew)
+    for _ in range(100):
+        crew.step()
+    assert crew.m.mode == Mode.STACK and not crew.has('[B03]')
+
+
+def test_B03_시간_초과면_방을_건너뛰고_보고(crew):
+    crew.answer['robot2', TaskType.GOTO] = State.RUNNING
+    go(crew)
+    crew.run(lambda: crew.has('[B03]'), int(STACK_TIMEOUT / .2) + 20)
+    assert crew.m.skipped[0] == 'B'
+    crew.mode('REPORT')
+    assert crew.has('못 본 방') and set(crew.m.skipped) == {'A', 'A1', 'B', 'B1'}
+
+
+def test_B04_문에_가까운_로봇이_먼저(crew):
+    go(crew, 'CROSS_ENTRY')
+    door = crew.m.room.door
+    assert crew.pose[crew.m.lead].distance(door) <= crew.pose[crew.m.follow].distance(door)
+    assert crew.m.task[crew.m.follow].type == TaskType.HOLD
+
+
+def test_B05_두_대가_거의_동시에_들어가되_엇갈리는_점에서_안_부딪힌다(crew):
+    go(crew, 'CROSS_ENTRY')
+    m, site = crew.m, crew.m.site
+    crew.answer['robot1', TaskType.CROSS] = crew.answer['robot2', TaskType.CROSS] = State.RUNNING
+    goal = {r: cross_entry_pose(m.room.door, m.side[r], site.tuning) for r in m.robots}
+    left, near = None, 9.
+    for i in range(80):                                                     # 0.1초마다, 떠난 로봇은 0.26 m/s 로 곧장 간다
+        for r in m.robots:
+            if m.task[r].type == TaskType.CROSS:
+                p, g = crew.pose[r], goal[r]
+                d = p.distance(g)
+                k = min(1., .026 / d) if d > 0 else 0.
+                crew.pose[r] = Pose(p.x + k * (g.x - p.x), p.y + k * (g.y - p.y), p.yaw)
+        crew.step(.1)
+        if left is None and m.task[m.follow].type == TaskType.CROSS:
+            left = i * .1
+        near = min(near, crew.pose['robot1'].distance(crew.pose['robot2']))
+    assert left is not None and left < 3.5 and near > .34 + .12 and crew.has('[B05]')
+
+
+def test_B05_앞_로봇이_막히면_시간이_지나_출발(crew):
+    go(crew, 'CROSS_ENTRY')
+    crew.answer['robot1', TaskType.CROSS] = crew.answer['robot2', TaskType.CROSS] = State.RUNNING
+    crew.run(lambda: crew.has('앞 로봇이 못 나아감'), 60)
+
+
+def test_B06_두_대가_엇갈린_자리에_선_뒤_수색(crew):
+    go(crew, 'SWEEP')
+    x = crew.m.room.door.x
+    assert crew.has('[B06]') and (crew.pose['robot1'].x - x) * (crew.pose['robot2'].x - x) < 0
+
+
+def test_B07_두_대가_함께_수색하고_먼저_끝난_로봇은_짝의_등_뒤를_본다(crew):
+    go(crew, 'SWEEP')
+    together, roles = 0, set()
+    crew.sweeps['robot1', 'B'] = 2                                          # robot1 은 바로 '볼 곳 없음'
+    while crew.m.mode == Mode.SWEEP:
+        together += all(crew.m.task[r].type == TaskType.SWEEP_STEP for r in crew.m.robots)
+        roles |= {t.role for t in crew.m.task.values()}
+        crew.step()
+    assert together and '짝 등 뒤 확인' in roles and crew.has('[B07]') and crew.has('[B11]')
+
+
+def test_B07_자리는_한_대씩_차례로_고른다(crew):
+    """짝이 고른 자리를 알고 나서 골라야 둘이 같은 곳을 보지 않는다."""
+    go(crew, 'SWEEP')
+    crew.answer['robot1', TaskType.SWEEP_STEP] = crew.answer['robot2', TaskType.SWEEP_STEP] = State.RUNNING
+    sent = {}
+    for _ in range(15):
+        crew.step()
+        for r in crew.m.robots:
+            if crew.m.task[r].type == TaskType.SWEEP_STEP:
+                sent.setdefault(r, crew.now)
+    assert len(sent) == 2 and abs(sent['robot1'] - sent['robot2']) >= PICK_GAP - .01
+
+
+def test_B07_테러범을_찾은_뒤에는_남는_로봇이_테러범을_지켜본다(crew):
+    go(crew, 'SWEEP')
+    crew.spot('robot1', 'terrorist', 9., 8.)
+    crew.sweeps['robot1', 'B'] = 2
+    crew.run(lambda: crew.m.task['robot1'].type == TaskType.COVER or crew.m.mode != Mode.SWEEP, 60)
+    t = crew.m.task['robot1']
+    assert t.role == '테러범 주시' and abs(t.x - 9.) < .1 and abs(t.y - 8.) < .1
+
+
+def test_B07_자리에_거듭_못_가도_수색이_끝난다(crew):
+    crew.answer['robot1', TaskType.SWEEP_STEP] = crew.answer['robot2', TaskType.SWEEP_STEP] = State.FAILED
+    go(crew, 'SWEEP')
+    crew.run(lambda: crew.m.mode != Mode.SWEEP, 200)
+    assert crew.has('자리에 거듭 못 감')
+
+
+def test_모드3_한_대만_들어가고_한_대는_문밖(crew):
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    m = crew.m
+    assert m.mode_number == 3 and m.task[m.follow].type == TaskType.GUARD
+    assert m.room.depth(crew.pose[m.lead].x, crew.pose[m.lead].y) > 0
+
+
+@pytest.mark.parametrize('label', ['terrorist', 'hostage'])
+def test_B08_작은_방에서_사람을_찾으면_합류(crew, label):
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    crew.spot(crew.m.lead, label, 13.2, 9.3)
+    crew.mode('JOIN')
+    crew.run(lambda: crew.m.task[crew.m.follow].type == TaskType.SWEEP_STEP, 100)
+    assert crew.m.mode == Mode.JOIN and crew.m.task[crew.m.lead].type == TaskType.OBSERVE      # 한 대는 지켜보고 한 대는 사각지대
+    crew.mode('SWEEP')                                                      # B09. 합류가 끝나면 남은 곳을 함께 수색
+    assert crew.has('10초 넘게 지켜보고')
+    crew.mode('REPORT')
+    assert sum('들어와 합류' in line for line in crew.log) == 1                   # 같은 대상으로 두 번 합류하지 않는다
+
+
+@pytest.mark.parametrize('label', ['bomb', 'bag'])
+def test_B08_물건만_있으면_합류하지_않는다(crew, label):
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    crew.spot(crew.m.lead, label, 13.2, 9.3)
+    crew.mode('VERIFY')
+    assert not crew.has('[B08]')
+
+
+def test_B08_문밖에서_보인_사람은_들어간_뒤에_합류(crew):
+    go(crew, 'SMALL_STACK')
+    crew.spot('robot1', 'terrorist', 13.2, 9.3)
+    assert crew.m.mode == Mode.SMALL_STACK
+    crew.mode('JOIN')
+    assert crew.m.room.depth(crew.pose[crew.m.lead].x, crew.pose[crew.m.lead].y) > 0
+
+
+def test_B08_앞_로봇이_문_앞을_비워야_짝이_들어온다(crew):
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    lead, follow = crew.m.lead, crew.m.follow
+    crew.answer[lead, TaskType.OBSERVE] = State.RUNNING                     # 앞 로봇이 아직 문 앞에 있다
+    crew.spot(lead, 'terrorist', 13.2, 9.3)
+    for _ in range(20):
+        crew.step()
+    assert crew.m.mode == Mode.JOIN and crew.m.task[follow].type == TaskType.GUARD
+    crew.pose[lead] = type(crew.pose[lead])(12.2, 8.4, 1.)
+    crew.step()
+    assert crew.m.task[follow].type == TaskType.SWEEP_STEP and crew.has('문 앞을 비움')
+
+
+def test_B09_합류_자리에_못_가도_시간_한도에_끝난다(crew):
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    crew.answer['robot1', TaskType.OBSERVE] = crew.answer['robot2', TaskType.OBSERVE] = State.RUNNING
+    crew.spot(crew.m.lead, 'terrorist', 13.2, 9.3)
+    crew.mode('JOIN')
+    crew.run(lambda: crew.m.mode != Mode.JOIN, int(JOIN_TIMEOUT / .2) + 5)
+    assert crew.has('60초 한도')
+
+
+def test_B10_다른_방향에서_보면_확정(crew):
+    go(crew, 'SWEEP')
+    crew.spot('robot1', 'bomb', 9., 8.)
+    crew.mode('VERIFY')
+    crew.step()
+    crew.spot(crew.m.lead, 'bomb', 9., 8.)
+    crew.step()
+    assert crew.has('두 방향에서 확인') and crew.m.mode != Mode.VERIFY
+
+
+def test_B10_볼_자리가_없으면_미확정으로_보고(crew):
+    crew.answer['robot1', TaskType.OBSERVE] = crew.answer['robot2', TaskType.OBSERVE] = State.FAILED
+    go(crew, 'SWEEP')
+    crew.spot('robot1', 'bomb', 9., 8.)
+    crew.mode('REPORT')
+    assert crew.has('미확정으로 보고') and not crew.m.targets.known()[0].confirmed
+
+
+def test_B12_마지막에_두_대_모두_멈춘다(crew):
+    go(crew, 'REPORT')
+    assert crew.has('임무 끝') and all(t.type == TaskType.HOLD for t in crew.m.task.values())
+
+
+def test_B13_이동_실패는_두_번_다시_해_보고_건너뛴다(crew):
+    crew.answer['robot2', TaskType.GOTO] = State.FAILED
+    go(crew)
+    crew.run(lambda: crew.m.skipped, 50)
+    assert crew.has('다시 시도 1/2') and crew.has('다시 시도 2/2') and crew.has('세 번 못 감')
+
+
+def test_B13_한_대가_끊기면_둘_다_멈추고_돌아오면_이어서(crew):
+    go(crew, 'SWEEP')
+    crew.silent.add('robot2')
+    for _ in range(25):
+        crew.step()
+    assert all(t.type == TaskType.HOLD for t in crew.m.task.values()) and crew.m.mode == Mode.SWEEP
+    crew.silent.clear()
+    crew.step(), crew.step()
+    assert crew.has('하던 동작을 이어서') and TaskType.HOLD not in {t.type for t in crew.m.task.values()}
+    crew.mode('REPORT')
+
+
+def test_B13_정지_명령(crew):
+    go(crew, 'SWEEP')
+    crew.m.stop()
+    crew.step()
+    assert crew.m.mode == Mode.REPORT and all(t.type == TaskType.HOLD for t in crew.m.task.values())
+
+
+def test_B14_맵에_없던_물체를_한_번만_등록(crew):
+    go(crew, 'SWEEP')
+    for _ in range(3):
+        crew.m.on_new_objects([(1, 9.5, 6., .4)])
+    assert sum('[B14]' in line for line in crew.log) == 1
+
+
+@pytest.mark.parametrize('label, rule', [('box', '돌아감'), ('bomb', '두 방향'), ('bag', '두 방향'), ('terrorist', '위치 보고')])
+def test_B15_카메라_탐지로_종류를_붙인다(crew, label, rule):
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6., .4)])
+    crew.spot('robot1', label, 9.7, 6.1)
+    crew.step()
+    assert crew.m.objects[1].label == label and any('[B15]' in line and rule in line for line in crew.log)
+
+
+def test_B15_종류를_모르면_가서_보고_그래도_모르면_모름으로_보고(crew):
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6., .4)])
+    crew.mode('VERIFY')
+    assert crew.m.task[crew.m.lead].type == TaskType.OBSERVE
+    crew.mode('REPORT')
+    assert crew.has('모름으로 보고') and crew.has('종류 모름 1')
+
+
+def test_B15_가서_보니_박스면_다음으로(crew):
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6., .4)])
+    crew.mode('VERIFY')
+    crew.spot('robot1', 'box', 9.5, 6.)
+    crew.step()
+    assert crew.m.mode != Mode.VERIFY and not crew.has('모름으로 보고')
+
+
+def test_B14_확인하러_갔더니_없어졌으면_목록에서_뺀다(crew):
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6., .4)])
+    crew.mode('VERIFY')
+    crew.m.on_new_objects([])
+    crew.mode('REPORT')
+    assert crew.has('다시 보니 없음') and not crew.m.objects
+
+
+def test_늦게_온_이전_동작의_답은_무시(crew):
+    go(crew, 'SWEEP')
+    r = 'robot1'
+    crew.answer[r, TaskType.SWEEP_STEP] = State.RUNNING
+    crew.run(lambda: crew.m.task[r].type == TaskType.SWEEP_STEP, 20)
+    crew.m.on_status(r, Status(crew.m.task[r].id - 1, State.DONE, crew.pose[r], (0, 0), crew.now))
+    assert crew.m._state(r) == State.RUNNING
+
+
+def test_로그의_분기_번호는_모두_표에_있다(crew):
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    crew.spot(crew.m.lead, 'terrorist', 13.2, 9.3)
+    crew.mode('REPORT')
+    used = {b for line in crew.log for b in re.findall(r'\[(B\d\d)\]', line)}
+    assert used <= set(BRANCHES) and {'B01', 'B02', 'B03', 'B04', 'B05', 'B06', 'B07', 'B08', 'B09', 'B11', 'B12'} <= used
+
+
+def test_큰_방에서_작은_방으로_갈_때는_둘이_함께_움직인다(crew):
+    go(crew, 'SMALL_STACK')
+    assert not any('나갈 차례' in t.role for t in crew.m.task.values())
+
+
+def test_B15_테러범_옆의_폭탄을_테러범으로_넘기지_않는다(crew):
+    """시연장 시험에서 폭탄을 놓친 문제. 탐지 하나는 물체 하나에만 붙고, 남은 물체는 가서 확인한다."""
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6., .2), (2, 9.5, 6.45, .3)])
+    crew.spot('robot1', 'terrorist', 9.5, 6.)
+    crew.step()
+    assert crew.m.objects[1].label == 'terrorist' and not crew.m.objects[2].confirmed
+    crew.mode('VERIFY')
+    crew.spot('robot1', 'bomb', 9.5, 6.45)
+    crew.step()
+    assert crew.m.objects[2].label == 'bomb'
+
+
+def test_B15_사람보다_큰_덩어리는_한_번_더_본다(crew):
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6.2, .7)])
+    crew.spot('robot1', 'terrorist', 9.5, 6.)
+    crew.mode('VERIFY')
+    assert not crew.m.objects[1].confirmed
+    crew.mode('REPORT')
+    assert crew.m.objects[1].label == 'terrorist' and not crew.has('종류 모름') and not crew.has('모름으로 보고')
+
+
+def test_B15_덩어리가_둘로_나뉘면_이름이_제자리로_간다(crew):
+    """인질과 테러범이 한 덩어리였다가 나뉘며 번호가 바뀌어도 '모르는 물체'가 헛되이 남지 않는다."""
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6., .2)])
+    crew.spot('robot1', 'hostage', 9.5, 6.)
+    crew.step()
+    crew.m.on_new_objects([(1, 9.95, 6., .2), (2, 9.5, 6., .2)])
+    crew.spot('robot1', 'terrorist', 9.95, 6.)
+    crew.step()
+    assert crew.m.objects[1].label == 'terrorist' and crew.m.objects[2].label == 'hostage'

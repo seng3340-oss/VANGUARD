@@ -1,0 +1,9 @@
+# 실제 시연장, SLAM 으로 딴 맵(SWAT_map). 실제 로봇은 이 파일을 물려받은 swat_real_site.yaml 로 켠다
+# 방, 문, 대기 자리, 순찰 지점, 출발 자세는 demo_site.yaml(도면 좌표)을 그대로 쓰고, map_pose 로 맵 좌표에 옮긴다
+base: demo_site.yaml
+name: S.W.A.T 실제 시연장 (SLAM 맵)
+map: SWAT_map.yaml
+# 도면 원점이 맵의 어디에, 몇 도 돌아가 있는지 [x, y, 도].  맵 = 회전(177.96도) * 도면 + (5.096, 1.138)
+# 맵을 다시 따면 이 줄만 새로 구한다. 벽과의 차이는 평균 3 cm
+map_pose: [5.096, 1.138, 177.96]
+# 실제 로봇 이름은 swat_real_site.yaml 에 적는다. 이 파일은 가상 시험(robot1, robot2)에서 그대로 쓴다

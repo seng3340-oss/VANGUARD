@@ -1,0 +1,6 @@
+# 관제 요원의 테러 상황 선포. 목표는 테러범의 마지막 목격 위치(맵 좌표. RViz 에서 읽은 값)
+float64 x
+float64 y
+---
+bool success
+string message
