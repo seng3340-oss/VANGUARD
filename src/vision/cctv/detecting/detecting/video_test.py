@@ -1,0 +1,145 @@
+"""Offline video replay of the existing CCTV pipeline; no ROS transport."""
+import argparse
+from contextlib import nullcontext
+import json
+import math
+from pathlib import Path
+from time import perf_counter
+
+from .core import LOST, OCCLUDED, TRACKING, Session
+from .vision import Vision
+
+
+STATE_NAMES = {TRACKING: "TRACKING", OCCLUDED: "OCCLUDED", LOST: "LOST"}
+
+
+class VideoVision(Vision):
+    """Use the same models, tracker and map processing with a file source."""
+    def __init__(self, params, video_path, *, map_enabled):
+        self.video_path = Path(video_path)
+        if not self.video_path.is_file():
+            raise FileNotFoundError(self.video_path)
+        super().__init__(params, map_enabled=map_enabled)
+
+    def open_capture(self):
+        return self.cv.VideoCapture(str(self.video_path))
+
+
+def positive(value):
+    number = float(value)
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError("must be a finite positive number")
+    return number
+
+
+def unit_conf(value):
+    number = positive(value)
+    if number > 1:
+        raise argparse.ArgumentTypeError("must be in (0, 1]")
+    return number
+
+
+def run_video(vision, fps, report=None, max_frames=None, *, log=print):
+    """Process each decoded frame once, using the source's nominal FPS for timing."""
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError("video FPS unavailable; specify --fps")
+    session = Session()
+    frame_index = 0
+    valid_frames = 0
+    state = "WAIT_DETECTION"
+    selection_count = 0
+    started = perf_counter()
+    selected_frame = None
+    while max_frames is None or frame_index < max_frames:
+        frame = vision.read()
+        if frame is None:
+            break
+        frame_start = perf_counter()
+        now = frame_index / fps
+        ns = round(now * 1_000_000_000)
+        tracks, objects = vision.infer(frame)
+        selected = session.consider(tracks, objects, now, ns)
+        if selected is not None:
+            selection_count += 1
+            selected_frame = frame_index
+            log(f"[SELECTED] frame={frame_index} time={now:.3f}s track_id={selected}")
+        eligible = None if session.lost else session.active
+        chosen, xy = vision.measure(now, eligible, tracks)
+        session.update(now, ns, chosen.ident if chosen else None, xy, chosen is not None)
+        snapshot = session.snapshot(now, ns)
+        active_track = snapshot["tracks"][0] if snapshot["tracks"] else None
+        new_state = STATE_NAMES[active_track["tracking_state"]] if active_track else "WAIT_DETECTION"
+        if new_state != state:
+            log(f"[STATE] frame={frame_index} time={now:.3f}s {state} -> {new_state}")
+        state = new_state
+        valid = bool(active_track and active_track["position_valid"])
+        valid_frames += int(valid)
+        elapsed_ms = (perf_counter() - frame_start) * 1000
+        track_id = session.active[1] if session.active else None
+        if report is not None:
+            record = dict(frame_index=frame_index, video_time_sec=now, state=state,
+                          selected_track_id=track_id, person_count=len(tracks),
+                          object_count=len(objects), position_valid=valid,
+                          processing_ms=round(elapsed_ms, 3), detection=snapshot)
+            report.write(json.dumps(record, allow_nan=False) + "\n")
+        label = f"VIDEO {now:.2f}s | {state} | ID {track_id if track_id is not None else '-'} | Q quit"
+        displayed = vision.show(frame, tracks, objects, None if session.lost else session.active, status=label)
+        frame_index += 1
+        if not displayed:
+            break
+    elapsed = perf_counter() - started
+    if frame_index == 0:
+        raise RuntimeError("no readable video frames")
+    summary = dict(frames=frame_index, source_fps=fps, selected_track_id=session.active[1] if session.active else None,
+                   selection_count=selection_count, selected_frame=selected_frame, final_state=state,
+                   valid_position_frames=valid_frames, processing_fps=round(frame_index/elapsed, 2) if elapsed > 0 else None)
+    log("[SUMMARY] " + json.dumps(summary, ensure_ascii=False))
+    return summary
+
+
+def make_parser():
+    parser = argparse.ArgumentParser(description="Replay a local video through the CCTV algorithm (no ROS).")
+    parser.add_argument("--video", type=Path, required=True)
+    parser.add_argument("--person-model", type=Path, required=True)
+    parser.add_argument("--handgun-model", type=Path, required=True)
+    parser.add_argument("--calibration", type=Path, help="required with --map-yaml for map coordinates")
+    parser.add_argument("--map-yaml", type=Path)
+    parser.add_argument("--occlusion-roi", type=Path)
+    parser.add_argument("--device", default="0")
+    parser.add_argument("--person-conf", type=unit_conf, default=.1)
+    parser.add_argument("--person-iou", type=unit_conf, default=.7)
+    parser.add_argument("--object-conf", type=unit_conf, default=.35)
+    parser.add_argument("--fps", type=positive, help="override the video's nominal FPS")
+    parser.add_argument("--no-gui", action="store_true")
+    parser.add_argument("--report", type=Path, help="optional per-frame JSONL report")
+    parser.add_argument("--max-frames", type=int, help="stop after this many frames")
+    return parser
+
+
+def main(argv=None):
+    parser = make_parser()
+    args = parser.parse_args(argv)
+    if bool(args.calibration) != bool(args.map_yaml):
+        parser.error("--calibration and --map-yaml must be supplied together")
+    if args.occlusion_roi and not args.calibration:
+        parser.error("--occlusion-roi requires map calibration")
+    if args.max_frames is not None and args.max_frames <= 0:
+        parser.error("--max-frames must be positive")
+    if args.report and args.report.resolve() == args.video.resolve():
+        parser.error("--report must not overwrite the input video")
+    params = vars(args).copy()
+    params["show_gui"] = not args.no_gui
+    map_enabled = bool(args.calibration)
+    vision = VideoVision(params, args.video, map_enabled=map_enabled)
+    try:
+        fps = args.fps if args.fps is not None else float(vision.cap.get(vision.cv.CAP_PROP_FPS))
+        if args.report:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+        with args.report.open("x", encoding="utf-8") if args.report else nullcontext(None) as report:
+            run_video(vision, fps, report, args.max_frames)
+    finally:
+        vision.close()
+
+
+if __name__ == "__main__":
+    main()

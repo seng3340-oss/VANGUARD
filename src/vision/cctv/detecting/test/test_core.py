@@ -1,7 +1,7 @@
 import unittest
 import uuid
 from detecting.core import Session, TRACKING, OCCLUDED, LOST, Track
-from detecting.vision import review_candidates
+from detecting.core import nearest_track
 
 class Tests(unittest.TestCase):
     def setUp(self):
@@ -49,7 +49,54 @@ class Tests(unittest.TestCase):
         self.assertFalse(self.snap(.1)["position_valid"])
         self.s.update(.2,300,7,(1,2),True);self.s.update(.3,400,7,(1,2),True)
         self.assertEqual(len(self.snap(.3)["path"]),1)
-    def test_candidate_preview(self):
-        a=Track(1,(0,0,10,10),.9);b=Track(2,(5,0,15,10),.9)
-        self.assertEqual(review_candidates([a,b],[((6,5,8,6),.8)]),set())
-        self.assertEqual(review_candidates([a,b],[((1,2,3,4),.8)]),{1})
+    def test_uuid_format_accepted_by_task(self):
+        rid="{" + str(uuid.uuid4()) + "}"
+        self.assertTrue(self.s.request(dict(request_id=rid,situation_id=self.sid))["success"])
+
+class AutomaticSelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.s=Session()
+        self.a=Track(1,(0,0,60,100),.9)
+        self.b=Track(2,(65,45,85,65),.9)
+        self.objects=[((55,49,59,53),.8)]
+
+    def test_box_distance_not_center_distance(self):
+        # The object lies inside the large box, but is closer to the small box's center.
+        self.assertEqual(nearest_track([self.b,self.a],self.objects).ident,1)
+
+    def test_outside_both_boxes(self):
+        self.assertEqual(nearest_track([self.a,self.b],[((61,50,63,52),.8)]).ident,1)
+
+    def test_overlap_tie_break(self):
+        a=Track(1,(0,0,20,20),.9)
+        b=Track(2,(5,5,25,25),.9)
+        self.assertEqual(nearest_track([a,b],[((14,14,16,16),.8)]).ident,2)
+
+    def test_highest_confidence_object(self):
+        self.assertEqual(nearest_track([self.a,self.b],self.objects+[((72,50,76,54),.9)]).ident,2)
+
+    def test_first_selection_never_switches_or_reacquires_after_lost(self):
+        self.assertEqual(self.s.consider([self.a,self.b],self.objects,0.,100),1)
+        token=self.s.active
+        self.assertIsNone(self.s.consider([self.b],[((72,50,76,54),.9)],.1,200))
+        self.s.update(.1,200,None,None,False)
+        self.assertEqual(self.s.snapshot(1.,300)["tracks"][0]["tracking_state"],LOST)
+        self.assertIsNone(self.s.consider([self.a],self.objects,1.2,400))
+        self.s.update(1.2,400,1,(2.,3.),True)
+        self.assertEqual(self.s.active,token)
+        self.assertFalse(self.s.snapshot(1.2,400)["tracks"][0]["position_valid"])
+
+    def test_no_person_first_frame_no_later_selection(self):
+        self.assertIsNone(self.s.consider([],self.objects,0.,100))
+        self.assertIsNone(self.s.consider([self.a],self.objects,.1,200))
+        self.assertIsNone(self.s.consider([self.a],[],.2,300))
+        self.assertEqual(self.s.consider([self.a],self.objects,.3,400),1)
+
+    def test_end_needs_clear_frame_before_next_detection(self):
+        self.s.consider([self.a],self.objects,0.,100)
+        sid=self.s.active[0]
+        self.assertTrue(self.s.end(sid)[0])
+        self.assertIsNone(self.s.consider([self.b],self.objects,.1,200))
+        self.assertIsNone(self.s.consider([self.b],[],.2,300))
+        self.assertEqual(self.s.consider([self.b],self.objects,.3,400),2)
+        self.assertNotEqual(self.s.active[0],sid)

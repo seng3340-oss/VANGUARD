@@ -19,8 +19,32 @@ class Track:
     box: tuple
     confidence: float
 
+def valid_box(box):
+    return (len(box) == 4 and all(math.isfinite(v) for v in box)
+            and box[0] < box[2] and box[1] < box[3])
+
+
+def nearest_track(tracks, objects):
+    """Distance from the highest-confidence object's center to a person's box."""
+    objects = [(box, conf) for box, conf in objects
+               if valid_box(box) and math.isfinite(conf)]
+    people = [t for t in tracks if valid_box(t.box)]
+    if not objects or not people:
+        return None
+    box, _ = max(objects, key=lambda obj: (obj[1], tuple(-v for v in obj[0])))
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    def distance_key(track):
+        x1, y1, x2, y2 = track.box
+        dx = max(x1 - cx, 0, cx - x2)
+        dy = max(y1 - cy, 0, cy - y2)
+        # If boxes overlap, use center distance and finally ID for a stable tie-break.
+        center_d2 = (cx - (x1 + x2) / 2)**2 + (cy - (y1 + y2) / 2)**2
+        return (dx*dx + dy*dy, center_d2, track.ident)
+    return min(people, key=distance_key)
+
+
 class Session:
-    """Explicit operator activation; never automatically switches an ID."""
+    """One selection per situation; never automatically switches an ID."""
     def __init__(self, lost_seconds=1., stale_seconds=.5, path_limit=300):
         if not 0 < stale_seconds <= lost_seconds or path_limit < 1:
             raise ValueError("invalid timeout/path limit")
@@ -36,6 +60,22 @@ class Session:
         self.lost = False
         self.cache = OrderedDict()
         self.used_ids = set()
+        self.selection_armed = True
+
+    def consider(self, tracks, objects, now, ns):
+        """Select once on the first object-detection frame of an idle episode."""
+        if self.active is not None:
+            return None
+        if not objects:
+            self.selection_armed = True
+            return None
+        if not self.selection_armed:
+            return None
+        self.selection_armed = False
+        selected = nearest_track(tracks, objects)
+        if selected is not None and self.start(selected.ident, now, ns, 0.0):
+            return selected.ident
+        return None
 
     def start(self, track_id, now, ns, confidence=1.):
         if self.active is not None:
@@ -44,6 +84,7 @@ class Session:
         while ident in self.used_ids:
             ident = uuid.uuid4().int & ((1 << 53) - 1)
         self.used_ids.add(ident)
+        self.selection_armed = False
         self.active = (ident, int(track_id))
         self.last_seen, self.last_mono = ns, now
         self.position, self.valid, self.lost = (0., 0.), False, False
@@ -99,8 +140,9 @@ class Session:
             return None
         rid, sid = payload.get("request_id"), payload.get("situation_id")
         try:
-            if not isinstance(rid, str) or str(uuid.UUID(rid)) != rid.lower():
+            if not isinstance(rid, str):
                 return None
+            uuid.UUID(rid)
         except (ValueError, AttributeError):
             return None
         if type(sid) is not int or not 0 <= sid < 2**53:
@@ -116,3 +158,4 @@ class Session:
         if len(self.cache) > 256:
             self.cache.popitem(last=False)
         return dict(result)
+
