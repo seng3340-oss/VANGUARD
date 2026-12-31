@@ -42,7 +42,7 @@ def polygon_checked(value, size):
 
 class Floor:
     """보정 자료, 지도 좌표계 및 투영 유효 영역의 검증을 담당한다."""
-    def __init__(self, calibration, map_yaml, roi=None, full_map=False):
+    def __init__(self, calibration, map_yaml, roi=None):
         """지도·참조 영상의 일치 여부, H 행렬, 점유 지도 및 ROI를 검증한다."""
         calibration=Path(calibration)
         map_yaml=Path(map_yaml)
@@ -55,7 +55,6 @@ class Floor:
         if not ref.is_file() or sha(ref)!=c.get("reference_sha256"):
             raise ValueError("Missing or mismatched calibration reference image")
         self.reference=ref
-        self.full_map=bool(full_map)
         self.calibration_version=c.get("calibration_version",1)
         self.size=tuple(c["image_size"])
         if len(self.size)!=2 or any(not isinstance(n,int) or n<=0 for n in self.size):
@@ -133,15 +132,14 @@ class Floor:
         den=float(self.H[2]@np.array([*uv,1.]))
         if den*self.projection_sign<=1e-10:
             return "INVALID"
-        return "CALIBRATED" if polygon_contains(uv,self.poly) else "EXTRAPOLATED"
+        return "VALID"
 
     def supported(self,xy):
         """현재 보정 모드에서 허용하는 영역인지 확인한다."""
-        r=self.region(xy)
-        return r=="CALIBRATED" or (self.full_map and r=="EXTRAPOLATED")
+        return self.region(xy)=="VALID"
 
     def path_supported(self,a,b):
-        # Sample <= half cell; rejects predictions through map walls or out of fit polygon.
+        # Sample <= half cell; rejects predictions through map walls or outside support.
         """두 좌표 사이의 지도 지지 영역을 검사한다."""
         dist=float(np.linalg.norm(np.asarray(b)-a))
         if not math.isfinite(dist) or dist>20:
@@ -168,12 +166,10 @@ class Floor:
                 return None,"occlusion_roi"
         if previous is not None and age<=.5 and y2-y1<.65*(previous[3]-previous[1]):
             return None,"sudden_height_drop"
-        if not self.full_map and not polygon_contains((u,v),self.poly):
-            return None,"outside_calibration"
         xy=self.transform(self.H,(u,v))
         if xy is None or not self.supported(xy):
             return None,"nonfree_or_invalid_projection"
-        return xy,"floor_observation" if self.region(xy)=="CALIBRATED" else "extrapolated_observation"
+        return xy,"floor_observation"
 
 
 class MetricEstimator:
@@ -196,18 +192,13 @@ class MetricEstimator:
         self.hits=0
         self.recovery=None
     def result(self,source,why,raw=None):
-        """관측·예측·외삽·무효 결과의 필드를 각각 분리하여 반환한다."""
+        """관측·예측·무효 결과의 필드를 각각 분리하여 반환한다."""
         xy=self.x[:2].tolist() if source in ("OBSERVED","PREDICTED") else [None,None]
         region=self.floor.region(xy) if source!="INVALID" else "INVALID"
         raw_region=self.floor.region(raw) if raw is not None else "INVALID"
-        # Do not promote an extrapolated observation just because filtering moved it inside the hull.
-        if source=="OBSERVED" and (region=="EXTRAPOLATED" or raw_region=="EXTRAPOLATED"):
-            source="EXTRAPOLATED"
-            region="EXTRAPOLATED"
         return dict(position_source=source,map_region=region,raw_map_region=raw_region,
                     map_reason=why,map_valid=source=="OBSERVED",display_valid=source!="INVALID",control_valid=False,
                     map_x=xy[0] if source=="OBSERVED" else None,map_y=xy[1] if source=="OBSERVED" else None,
-                    extrapolated_x=xy[0] if source=="EXTRAPOLATED" else None,extrapolated_y=xy[1] if source=="EXTRAPOLATED" else None,
                     predicted_x=xy[0] if source=="PREDICTED" else None,predicted_y=xy[1] if source=="PREDICTED" else None,
                     raw_map_x=float(raw[0]) if raw is not None else None,raw_map_y=float(raw[1]) if raw is not None else None)
     def initialize(self,t,p):

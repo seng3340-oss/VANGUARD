@@ -4,7 +4,7 @@
 
 ## 범위와 설계
 - ament_python / rclpy, 단일 cam1. 원본 영상 640x480, 모델 추론 imgsz=640.
-- Map Lab V4의 Floor/MetricEstimator를 재사용. H V3 후보는 독립 검증이 없으므로 보정점 convex hull 및 free cell로 제한. ROI 파일 선택 가능. 발이 가려져도 검출될 수 있으므로 운영자 검증 필요. 예측 및 외삽 좌표는 ROS 유효 좌표로 발행하지 않는다.
+- Map Lab V4의 Floor/MetricEstimator를 재사용. H V3 행렬을 변경하지 않고 카메라 시야 내 SLAM 자유 셀 전체를 대상으로 사용한다. 보정점 다각형은 행렬의 투영 분기 검증에만 사용한다. ROI 파일 선택 가능. 독립 실측 검증은 아직 없으며 예측 및 무효 좌표는 ROS 유효 좌표로 발행하지 않는다.
 - 두 YOLO11s 추론, BoT-SORT T3의 변경값(high=.35, new=.45) 적용. 기타 값은 설치된 Ultralytics 기본 설정; person_conf=.1, person_iou=.7, object_conf=.35는 초기값이므로 기존 현장 프로파일과 비교 후 확정. 최초 물체 검출 프레임에서 가장 높은 검출 신뢰도의 물체 중심과 각 사람 Bounding Box 사이 최단 거리를 계산해 최소 거리의 Tracking ID를 한 번 지정한다. 최단 거리가 같으면 중심점 거리, ID 순으로 결정한다. 최초 프레임에 유효한 ID가 없으면 해당 검출 구간에서는 지정하지 않는다. 활성 상황 중에는 물체가 사라지거나 재검출되더라도 ID를 교체하지 않고 LOST 후 복귀하지 않는다. 종료 후 물체 미검출 프레임을 한 번 관측해야 새 검출 구간을 시작한다. confidence=0은 사람-물체 신뢰도가 미정임을 뜻한다(검출 점수와 구분).
 - 영상 발행 10Hz, 검출 5Hz 목표. 하나의 캡처/추론 작업자와 별도 ROS 타이머. 실제 GPU 부하에 따라 영상도 10Hz 미만일 수 있음. 각 프레임 수신 시각 저장, 최신 프레임만 발행. 종료 후 영상 유지. 관측 부재 즉시 position_valid=false, 1초 후 LOST, 기존 좌표 유지. 경로 300개 유효 관측 제한. GUI 경로는 무효 프레임에서 선을 끊는다.
 - 실시간 UDP/DDS 연결 및 물리 위치 정확도는 검증 전. 실제 영상 입력은 연결된 웹캠 전용이며 파일 재생 입력은 제거했다.
@@ -32,7 +32,7 @@ python -c "import rclpy, cv2, torch, ultralytics, yaml, PIL; print(torch.cuda.is
 # colcon이 없다면 sudo apt install python3-colcon-common-extensions
 python /usr/bin/colcon build --symlink-install --packages-up-to detecting vanguard_interface
 source install/setup.bash
-export ROS_DOMAIN_ID=99
+export ROS_DOMAIN_ID=8
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ```
 colcon이 다른 위치에 설치되어 있으면 해당 경로 사용. venv와 ROS가 Python 3.12 ABI를 공유해야 한다.
@@ -58,7 +58,7 @@ ros2 topic echo /detecting/end_situation/response
 # 응답 echo는 별도 터미널에서 실행하고 아래 요청을 발행
 ros2 topic pub --once /detecting/end_situation std_msgs/msg/String "{data: '{\"request_id\":\"$RID\",\"situation_id\":$SID}'}"
 ```
-성공 응답 이후 빈 tracks 1건, 새 상황 없음, 영상 계속 발행을 확인. Fake 좌표는 합성 데이터이며 물리 좌표가 아니다. 두 PC 시험은 로봇과 분리된 전용 테스트 네트워크/Domain 99에서 양쪽 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET로 설정하고 발행기에 -p allow_lab_network:=true를 추가한다. 운영 로봇 및 출동 노드는 연결하지 않는다.
+성공 응답 이후 빈 tracks 1건, 새 상황 없음, 영상 계속 발행을 확인. Fake 좌표는 합성 데이터이며 물리 좌표가 아니다. 두 PC 시험은 로봇과 분리된 전용 테스트 네트워크/Domain 8에서 양쪽 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET로 설정하고 발행기에 -p allow_lab_network:=true를 추가한다. 운영 로봇 및 출동 노드는 연결하지 않는다.
 
 ### 2. 실제 웹캠 / 통제된 Lab
 모델 가중치는 기존 로컬 경로에서 사용한다. handgun ZIP의 best.pt는 별도 추출 후 다음 경로에 두거나 인자를 변경.
@@ -119,11 +119,10 @@ python -m detecting.video_test \
 - 지도 없이 검출, 최초 선정, 추적 상태만 확인한다. 지도 좌표 유효 값은 발행하지 않는다.
 - Homography 및 Kalman Filter도 확인하려면 위 명령어 뒤에 `--calibration`과 `--map-yaml`을 함께 추가한다.
   영상의 실제 촬영 카메라 위치와 해상도가 캘리브레이션과 동일해야 한다.
-- 오프라인 지도 표시를 확장하려면 위 두 지도 인자와 함께 `--full-map`을 추가한다.
-  카메라 시야 내 자유 셀의 보정 영역 밖 외삽 관측을 주황색으로, 기존 관측 좌표를 녹색으로 표시한다.
-  무효·예측 구간은 그리지 않으며 전체 녹화의 경로를 유지한다. 외삽 좌표는 JSONL의
-  `map_display`에만 기록한다(별도 `source`, `region`, `reason`, `x`, `y`, `valid`).
-  기존 `position_valid`와 ROS 좌표 인터페이스는 변경하지 않는다. 외삽은 실측 보정 정확도가 검증되지 않은 표시용 후보이다.
+- 지도 사용 시 실시간/녹화 모두 SLAM 자유 셀 전체의 유효 관측 좌표를 녹색으로 표시한다.
+  지도 외부, 장애물, 미탐색 셀, 무효·예측 구간은 표시 및 유효 좌표에서 제외한다.
+  녹화 영상은 전체 경로를 화면에 보존한다. `--full-map`은 기존 실행 명령어 호환용이며 기본 동작과 동일하다.
+  JSONL의 `map_display`는 관측 상태 및 유효 좌표를 기록하고 `detection` 메시지 구조는 기존과 동일하다.
 - GUI: 선택된 ID는 녹색 SELECTED, 상태는 상단 표시. Q 또는 Esc를 누르면 종료한다.
 - `--no-gui`: 화면 없이 시험. `--max-frames 300`: 최대 300프레임 처리.
 - `--fps`: 영상 FPS 메타데이터가 틀렸거나 누락된 경우 직접 설정.

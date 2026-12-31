@@ -65,8 +65,8 @@ class Detecting(Node):
         self.p={k:self.get_parameter(k).value for k in DEFAULTS}
         if self.p["mode"] not in ("fake","live") or self.p["interface"] not in ("typed","json"):
             raise ValueError("mode must be fake/live and interface typed/json")
-        if os.getenv("ROS_DOMAIN_ID")!="99":
-            raise RuntimeError("Integration lab requires isolated ROS_DOMAIN_ID=99")
+        if os.getenv("ROS_DOMAIN_ID")!="8":
+            raise RuntimeError("Integration lab requires isolated ROS_DOMAIN_ID=8")
         if not self.p["allow_lab_network"] and not (os.getenv("ROS_LOCALHOST_ONLY")=="1" or os.getenv("ROS_AUTOMATIC_DISCOVERY_RANGE")=="LOCALHOST"):
             raise RuntimeError("Set ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST or explicitly enable isolated lab network")
         if self.p["mode"]=="live" and not self.p["confirm_geometry"]:
