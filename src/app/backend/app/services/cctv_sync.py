@@ -39,9 +39,12 @@ class CctvState:
         if not fields:
             return
 
-        # 기존 문서의 다른 필드는 유지한다. 해당 카메라 문서가 없으면 첫 수신 때 생성한다.
+        # 영상이 먼저 들어올 때도 필수 항목인 마지막 감지 값을 포함해 문서를 생성한다.
+        # 기존 감지 값이 있으면 보존하고, 필드가 없으면 영상 상태와 같은 쓰기에서 null로 채운다.
         await collection.bulk_write([
-            UpdateOne({"_id": camera}, {"$set": values}, upsert=True)
+            UpdateOne({"_id": camera}, [{"$set": {
+                **values, "lastDetection": {"$ifNull": ["$lastDetection", None]},
+            }}], upsert=True)
             for camera, values in fields.items()
         ], ordered=False)
 
