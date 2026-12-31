@@ -4,7 +4,6 @@ import { StatusDot } from "../ui";
 const pictureSizes = {
   strip: "aspect-video min-h-[95px] max-h-[clamp(114px,20vh,215px)]",
   wall: "min-h-[95px]",
-  detail: "aspect-video max-h-[200px] lg:max-h-[min(20vh,190px)]",
   preview: "aspect-video",
 };
 

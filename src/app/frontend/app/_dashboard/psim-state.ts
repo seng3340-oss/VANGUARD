@@ -27,19 +27,27 @@ export type FloorMap = {
 export type RobotState = {
   connected: boolean;
   task: string | null;
+  ready: boolean | null;
   battery: number | null;
   updatedAt: number | null;
   videoConnected: boolean | null;
   pose: Pose | null;
   motion: { speed: number; angularSpeed: number } | null;
 };
-export type AuditEvent = { id: string; source: ChannelId; message: string; timestamp: number; warning: boolean };
+export type CctvDetection = {
+  receivedAt: number;
+  trackCount: number;
+  situationIds: number[];
+  tracking: number;
+  occluded: number;
+  lost: number;
+  stale: boolean;
+};
 export type PsimState = {
   videos: Record<ChannelId, VideoState>;
   robots: Record<RobotId, RobotState>;
-  events: AuditEvent[];
-  alarm: (AuditEvent & { acknowledged: boolean }) | null;
   map: FloorMap | null;
+  cctvDetection: CctvDetection | null;
   archive: { retrying: boolean; dropped: number };
 };
 
@@ -76,5 +84,5 @@ export function isCritical(task: string | null) {
 export function hasDeviceIssue(state: PsimState, id: ChannelId) {
   return isRobot(id)
     ? !state.robots[id].connected || isCritical(state.robots[id].task)
-    : !state.videos[id].connected || state.alarm?.source === id;
+    : !state.videos[id].connected;
 }

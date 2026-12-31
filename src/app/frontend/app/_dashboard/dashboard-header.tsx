@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { cameras, devices, formatTime, robots, type PsimState } from "./psim-state";
+import { cameras, formatTime, robots, type PsimState } from "./psim-state";
 import { StatusDot } from "./ui";
 
 const layouts = [
@@ -30,7 +30,7 @@ export function DashboardHeader({ state, phase, layout, onLayoutChange }: {
   layout: DashboardLayout;
   onLayoutChange: (layout: DashboardLayout) => void;
 }) {
-  const { alarm, archive } = state;
+  const { archive } = state;
   const cameraCount = cameras.filter((id) => state.videos[id].connected).length;
   const robotCount = robots.filter((id) => state.robots[id].connected).length;
   const connectionLabel = phase === "connecting" ? "ROS 2 연결 중" : phase === "error" ? "관제 연결 끊김 · 재연결 중" : "관제 연결됨";
@@ -53,7 +53,6 @@ export function DashboardHeader({ state, phase, layout, onLayoutChange }: {
         <div role="status" className="flex min-w-0 items-center gap-2 text-[11px] text-slate-200">
           <StatusDot tone={phase === "ready" ? "online" : "idle"} />
           <span>{connectionLabel}</span>
-          {alarm && <strong className="truncate text-red-200">{devices[alarm.source].name} · {alarm.message}</strong>}
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/history" className={headerButton}>저장 이력</Link>

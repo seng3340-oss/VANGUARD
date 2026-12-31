@@ -11,7 +11,6 @@ from pymongo.errors import PyMongoError
 from app.database.mongo import connect_mongo
 
 
-DETECTION_CAMERA = "cam1"
 FLUSH_INTERVAL = 1.0
 VIDEO_TIMEOUT = 3.0
 
@@ -20,16 +19,10 @@ class CctvState:
     def __init__(self) -> None:
         self.latest_video: dict[str, tuple[datetime, float]] = {}
         self.saved_video: dict[str, tuple[datetime, bool]] = {}
-        self.pending_detection: dict | None = None
 
     def receive_image(self, camera: str, _message: object) -> None:
         # 압축 이미지 본문은 건너뛰고 수신 시각과 연결 판정에 쓸 경과 시간만 기록한다.
         self.latest_video[camera] = (datetime.now(UTC), monotonic())
-
-    def receive_detection(self, snapshot: dict) -> None:
-        # 현재 발행기는 cam1 한 대이며 /cam/detect의 frame_id는 카메라가 아닌 지도 기준이다.
-        # 종료 시 전달되는 빈 tracks도 스냅샷으로 보관해 이전 활성 탐지 정보를 갱신한다.
-        self.pending_detection = snapshot
 
     async def flush(self, collection) -> None:
         now = monotonic()
@@ -43,10 +36,6 @@ class CctvState:
             if self.saved_video.get(camera) != (received_at, connected)
         }
 
-        detection = self.pending_detection
-        if detection is not None:
-            fields.setdefault(DETECTION_CAMERA, {})["lastDetection"] = detection
-
         if not fields:
             return
 
@@ -56,17 +45,15 @@ class CctvState:
             for camera, values in fields.items()
         ], ordered=False)
 
-        # 저장 실패 시 최신 상태는 다음 주기에 다시 시도한다. 저장 중 새로 들어온 탐지도 유지한다.
+        # 저장이 성공한 영상 상태만 기록한다. 새 프레임은 다음 주기에 반영한다.
         self.saved_video = video
-        if self.pending_detection is detection:
-            self.pending_detection = None
 
 
 async def sync_cctv() -> None:
     import rclpy
     from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
     from rclpy.signals import SignalHandlerOptions
-    from vanguard_interface.cam_sub import WEBCAM_IMAGE_TOPICS, subscribe_detection, subscribe_webcam
+    from vanguard_interface.cam_sub import WEBCAM_IMAGE_TOPICS, subscribe_webcam
 
     state = CctvState()
     async with connect_mongo() as client:
@@ -82,7 +69,6 @@ async def sync_cctv() -> None:
             node = rclpy.create_node("cctv_mongo_sync")
             for camera in WEBCAM_IMAGE_TOPICS:
                 subscribe_webcam(node, camera, on_image=partial(state.receive_image, camera))
-            subscribe_detection(node, on_detection=state.receive_detection)
 
             executor = SingleThreadedExecutor()
             executor.add_node(node)

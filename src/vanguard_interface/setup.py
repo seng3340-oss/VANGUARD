@@ -18,13 +18,12 @@ setup(
     install_requires=["setuptools"],
     maintainer="Lee",
     maintainer_email="lee@todo.todo",
-    description="터틀봇과 CCTV 데이터 구독 및 상황 종료 요청을 제공한다.",
+    description="터틀봇 데이터, CCTV 영상, AMR 작업 상태 구독을 제공한다.",
     license="TODO: License declaration",
     entry_points={
         "console_scripts": [
             "cam_sub = vanguard_interface.cam_sub:main",
             "amr_sub = vanguard_interface.amr_sub:main",
-            "events = vanguard_interface.events:main",
         ],
     },
 )
