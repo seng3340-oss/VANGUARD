@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>swat_interfaces</name>
+  <version>0.2.0</version>
+  <description>S.W.A.T 두 대 전술 수색의 통신 규격 (std_msgs/String 에 담는 JSON)</description>
+  <maintainer email="todo@todo.todo">Vanguard</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

@@ -1,0 +1,4 @@
+# 실제 로봇 두 대로 돌릴 때 쓰는 파일(tactics.launch.py 의 기본값). 맵과 자리는 swat_map_site.yaml 과 같다
+base: swat_map_site.yaml
+# [1호, 2호] 순서의 로봇 이름(네임스페이스). 노트북을 나눠 쓸 때는 두 노트북 모두 같은 순서여야 한다
+robots: [robot8, robot2]
