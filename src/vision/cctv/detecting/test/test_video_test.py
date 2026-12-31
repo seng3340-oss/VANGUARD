@@ -2,7 +2,7 @@ import io
 import json
 import unittest
 from detecting.core import Track
-from detecting.video_test import run_video
+from detecting.video_test import run_video, make_parser
 
 
 class MockVision:
@@ -61,6 +61,24 @@ class VideoReplayTests(unittest.TestCase):
         self.assertEqual(summary["valid_position_frames"], 2)
         self.assertEqual(records[0]["detection"]["tracks"][0]["position"], {"x":1., "y":2., "z":0.})
         self.assertEqual(len(vision.frames), 1)
+
+    def test_full_map_report_does_not_promote_invalid_position(self):
+        vision = MockVision([([self.a], self.obj_a)])
+        vision.full_map = True
+        vision.map_display = dict(source="EXTRAPOLATED", region="EXTRAPOLATED",
+                                  x=1.2, y=2.3, valid=True)
+        report = io.StringIO()
+        summary = run_video(vision, 25., report, log=lambda _: None)
+        record = json.loads(report.getvalue())
+        self.assertEqual(record["map_display"], vision.map_display)
+        self.assertFalse(record["position_valid"])
+        self.assertEqual(summary["valid_position_frames"],0)
+
+    def test_full_map_cli_is_opt_in(self):
+        parser=make_parser()
+        args=["--video","a.mp4","--person-model","p.pt","--handgun-model","h.pt"]
+        self.assertFalse(parser.parse_args(args).full_map)
+        self.assertTrue(parser.parse_args(args+["--full-map"]).full_map)
 
     def test_bad_fps_and_empty_video(self):
         with self.assertRaises(ValueError):

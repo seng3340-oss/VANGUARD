@@ -7,7 +7,7 @@ from .map_core import Floor, MetricEstimator, sha
 
 class Vision:
     """카메라 입력, 모델 추론, 지도 투영 및 로컬 시각화를 담당하는 모듈."""
-    def __init__(self, p, *, map_enabled=True):
+    def __init__(self, p, *, map_enabled=True, full_map=False):
         """보정 자료, 가중치 무결성, 클래스 설정, 추적기 및 영상 입력을 초기화한다."""
         import cv2
         import numpy as np
@@ -16,7 +16,10 @@ class Vision:
         from ultralytics import YOLO
         self.cv, self.np = cv2, np
         self.p = p
-        self.floor = Floor(p["calibration"], p["map_yaml"], p["occlusion_roi"] or None, full_map=False) if map_enabled else None
+        self.full_map = bool(full_map and map_enabled)
+        self.map_display = None
+        self.display_history = []
+        self.floor = Floor(p["calibration"], p["map_yaml"], p["occlusion_roi"] or None, full_map=self.full_map) if map_enabled else None
         self.est = MetricEstimator(self.floor) if self.floor is not None else None
         # 학습·검증한 모델과 실제 적용 모델의 일치 여부를 시작 시 확인한다.
         for name in ("person_model", "handgun_model"):
@@ -96,6 +99,8 @@ class Vision:
             self.previous=None
             self.previous_time=None
             self.history=[]
+            if active is not None:
+                self.display_history=[]
             self.token=active
         obs,why=self.floor.measurement(chosen.box if chosen else None,chosen.confidence if chosen else 0,
                                        self.previous,math.inf if self.previous_time is None else now-self.previous_time)
@@ -106,6 +111,19 @@ class Vision:
             xy=(r["map_x"],r["map_y"])
         else:
             xy=None
+        # 오프라인 전체 지도에서는 외삽 좌표를 별도 표시하며 유효 좌표로 반환하지 않는다.
+        if self.full_map:
+            source=r["position_source"]
+            display_xy=xy
+            if source=="EXTRAPOLATED" and chosen:
+                display_xy=(r["extrapolated_x"],r["extrapolated_y"])
+                self.previous,self.previous_time=chosen.box,now
+            self.map_display=dict(source=source,region=r["map_region"],reason=r["map_reason"],
+                                  x=display_xy[0] if display_xy is not None else None,
+                                  y=display_xy[1] if display_xy is not None else None,
+                                  valid=display_xy is not None)
+            if active is not None:
+                self.display_history.append((display_xy,source) if display_xy is not None else None)
         self.history.append(xy)
         self.history=self.history[-300:]
         return chosen,xy
@@ -133,15 +151,32 @@ class Vision:
         raster=cv.resize(raster,None,fx=5,fy=5,interpolation=cv.INTER_NEAREST)
         previous=None
         # 무효 구간의 앞뒤를 선으로 연결하지 않고 관측 구간만 표시한다.
-        for xy in self.history:
-            if xy is None:
-                previous=None
-                continue
-            p=tuple(map(int,(self.floor.world_pixel(xy)+.5)*5))
-            if previous is not None:
-                cv.line(raster,previous,p,(0,180,0),2)
-            cv.circle(raster,p,2,(0,180,0),-1)
-            previous=p
+        if self.full_map:
+            # 녹화 전체 경로를 보존하며 관측/외삽 및 끊긴 구간을 구분한다.
+            previous_source=None
+            for item in self.display_history:
+                if item is None:
+                    previous=previous_source=None
+                    continue
+                xy,source=item
+                p=tuple(map(int,(self.floor.world_pixel(xy)+.5)*5))
+                color=(0,180,0) if source=="OBSERVED" else (0,140,255)
+                if previous is not None and previous_source==source:
+                    cv.line(raster,previous,p,color,2)
+                cv.circle(raster,p,2,color,-1)
+                previous,previous_source=p,source
+            cv.putText(raster,"Green: observed | Orange: extrapolated",(8,18),
+                       cv.FONT_HERSHEY_SIMPLEX,.40,(70,70,70),1)
+        else:
+            for xy in self.history:
+                if xy is None:
+                    previous=None
+                    continue
+                p=tuple(map(int,(self.floor.world_pixel(xy)+.5)*5))
+                if previous is not None:
+                    cv.line(raster,previous,p,(0,180,0),2)
+                cv.circle(raster,p,2,(0,180,0),-1)
+                previous=p
         cv.imshow("SLAM map (lab candidate)",raster)
         return cv.waitKey(1)&255 not in (ord("q"),27)
 

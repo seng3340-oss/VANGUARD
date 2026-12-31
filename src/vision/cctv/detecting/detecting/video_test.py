@@ -15,12 +15,12 @@ STATE_NAMES = {TRACKING: "TRACKING", OCCLUDED: "OCCLUDED", LOST: "LOST"}
 
 class VideoVision(Vision):
     """Use the same models, tracker and map processing with a file source."""
-    def __init__(self, params, video_path, *, map_enabled):
+    def __init__(self, params, video_path, *, map_enabled, full_map=False):
         """실제 모델 및 지도 처리 모듈을 재사용하며 입력 영상만 파일로 지정한다."""
         self.video_path = Path(video_path)
         if not self.video_path.is_file():
             raise FileNotFoundError(self.video_path)
-        super().__init__(params, map_enabled=map_enabled)
+        super().__init__(params, map_enabled=map_enabled, full_map=full_map)
 
     def open_capture(self):
         """실시간 카메라 대신 로컬 녹화 영상을 연다."""
@@ -87,6 +87,8 @@ def run_video(vision, fps, report=None, max_frames=None, *, log=print):
                           selected_track_id=track_id, person_count=len(tracks),
                           object_count=len(objects), position_valid=valid,
                           processing_ms=round(elapsed_ms, 3), detection=snapshot)
+            if getattr(vision, "full_map", False):
+                record["map_display"] = vision.map_display
             report.write(json.dumps(record, allow_nan=False) + "\n")
         label = f"VIDEO {now:.2f}s | {state} | ID {track_id if track_id is not None else '-'} | Q quit"
         displayed = vision.show(frame, tracks, objects, None if session.lost else session.active, status=label)
@@ -111,6 +113,7 @@ def make_parser():
     parser.add_argument("--handgun-model", type=Path, required=True)
     parser.add_argument("--calibration", type=Path, help="required with --map-yaml for map coordinates")
     parser.add_argument("--map-yaml", type=Path)
+    parser.add_argument("--full-map", action="store_true", help="offline visualization of extrapolated observations outside calibration")
     parser.add_argument("--occlusion-roi", type=Path)
     parser.add_argument("--device", default="0")
     parser.add_argument("--person-conf", type=unit_conf, default=.1)
@@ -129,6 +132,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if bool(args.calibration) != bool(args.map_yaml):
         parser.error("--calibration and --map-yaml must be supplied together")
+    if args.full_map and not args.calibration:
+        parser.error("--full-map requires map calibration")
     if args.occlusion_roi and not args.calibration:
         parser.error("--occlusion-roi requires map calibration")
     if args.max_frames is not None and args.max_frames <= 0:
@@ -138,7 +143,7 @@ def main(argv=None):
     params = vars(args).copy()
     params["show_gui"] = not args.no_gui
     map_enabled = bool(args.calibration)
-    vision = VideoVision(params, args.video, map_enabled=map_enabled)
+    vision = VideoVision(params, args.video, map_enabled=map_enabled, full_map=args.full_map)
     try:
         fps = args.fps if args.fps is not None else float(vision.cap.get(vision.cv.CAP_PROP_FPS))
         if args.report:

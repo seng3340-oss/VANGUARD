@@ -6,6 +6,8 @@ from PIL import Image
 import yaml
 import numpy as np
 from detecting.map_core import Floor,MetricEstimator,sha
+from detecting.core import Track
+from detecting.vision import Vision
 
 class TestMap(unittest.TestCase):
     def setUp(self):
@@ -33,6 +35,39 @@ class TestMap(unittest.TestCase):
         self.assertTrue(r["map_valid"])
         r=e.step(.20,(1,7),True,None,"missing")
         self.assertFalse(r["map_valid"]);self.assertFalse(r["control_valid"])
+    def test_full_map_display_is_separate_from_valid_position(self):
+        # Outside the calibration hull, but in a visible free map cell.
+        track=Track(7,(20,90,40,200),.9)
+        for full_map in (False,True):
+            with self.subTest(full_map=full_map):
+                v=Vision.__new__(Vision)
+                v.floor=Floor(self.cal,self.map,full_map=full_map)
+                v.est=MetricEstimator(v.floor)
+                v.full_map=full_map
+                v.previous=v.previous_time=v.token=None
+                v.map_display=None
+                v.history=[]
+                v.display_history=[]
+                chosen,xy=v.measure(0.,(1,7),[track])
+                self.assertEqual(chosen,track)
+                self.assertIsNone(xy)
+                if full_map:
+                    self.assertEqual(v.map_display["source"],"EXTRAPOLATED")
+                    self.assertTrue(v.map_display["valid"])
+                    np.testing.assert_allclose([v.map_display["x"],v.map_display["y"]],[.3,2.])
+                    self.assertEqual(len(v.display_history),1)
+                    v.measure(.04,(1,7),[])
+                    self.assertFalse(v.map_display["valid"])
+                    self.assertIsNone(v.display_history[-1])
+                else:
+                    self.assertIsNone(v.map_display)
+                    self.assertEqual(v.history,[None])
+
+    def test_full_map_rejects_nonfree_and_clipped_boxes(self):
+        floor=Floor(self.cal,self.map,full_map=True)
+        self.assertIsNone(floor.measurement((195,100,215,205),.9)[0])
+        self.assertIsNone(floor.measurement((0,20,30,100),.9)[0])
+
     def test_map_hash(self):
         self.map.write_text(self.map.read_text()+"\n")
         with self.assertRaises(ValueError):Floor(self.cal,self.map)
