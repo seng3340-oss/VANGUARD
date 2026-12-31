@@ -1,0 +1,189 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>공항 관제 상황 · Vanguard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101719;color:#e7eeea;font:15px system-ui,sans-serif}main{max-width:1680px;margin:auto;padding:28px 3vw}header,.brand,.legend,.row,.bot,footer{display:flex;align-items:center;justify-content:space-between}.brand{justify-content:flex-start;gap:12px;font:700 14px monospace;letter-spacing:2px}.brand b{background:#c5ef72;color:#18231c;padding:6px 8px;letter-spacing:-2px;font-size:18px}.brand small,footer,small{color:#a6b4ad}header{border-bottom:1px solid #35433d;padding-bottom:17px}.eyebrow,.tag,time{font:12px monospace;letter-spacing:1px}h1{font-size:clamp(25px,3vw,42px);letter-spacing:-2px;margin:0}.row{margin:25px 0}.status{display:flex;align-items:center;gap:12px;color:#b9c5bf}.deck{display:grid;grid-template-columns:1fr 2.35fr 1fr;gap:14px}.side{display:grid;gap:14px}.cam,.map,.bot{border:1px solid #394540;background:#1b2524;border-radius:8px;overflow:hidden}.panelhead{padding:13px 15px;display:flex;align-items:center;justify-content:space-between}.tag{color:#a4b0a9;font-size:10px}.photo{height:clamp(100px,10vw,168px);position:relative;overflow:hidden;background:#222}.photo img{width:100%;height:100%;object-fit:cover;filter:saturate(.55) brightness(.8)}.photo span{position:absolute;bottom:8px;left:10px;font:11px monospace;color:white;background:#15201ed9;padding:3px 5px}.map{display:flex;flex-direction:column}.map .panelhead{border-bottom:1px solid #394540}.plan{flex:1;min-height:230px;width:100%;background-color:#17221f;background-image:radial-gradient(#435349 1px,transparent 1px);background-size:14px 14px}.legend{padding:10px 16px;color:#aebbb2;font-size:12px}.units{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bot{padding:17px;gap:12px}.icon{font:700 18px monospace;padding:12px;background:#314130;color:#c5ef72;border-radius:6px}.b8{background:#243d41;color:#95dbe2}.bot strong{display:block;margin-bottom:4px}.charge{margin-left:auto;text-align:right;font:18px monospace}.meter{height:6px;width:68px;background:#3c4841;margin-top:7px}.meter i{display:block;height:100%;background:#bee679}h2{font-size:17px;margin:22px 0 12px}footer{margin-top:20px;font-size:12px}.side:nth-child(3) img{transform:scale(1.55);transform-origin:80% 45%}@media(max-width:780px){main{padding:18px}.deck{grid-template-columns:1fr 1fr}.map{grid-column:1/-1;grid-row:1}.plan{height:260px}.units{grid-template-columns:1fr}.brand small{display:none}.status label{display:none}.photo{height:135px}}
+
+body{background:#09121b;color:#e1ebf6}header{border-color:#283744}.brand b{background:#78c6fb;color:#0a2032}.brand small,.tag,footer,.legend{color:#a5b6c7}.row{padding:4px 0}.status{background:#102029;border:1px solid #324654;border-radius:3px;padding:12px 16px;font-size:13px}.status strong{color:#80e4bd;font-size:18px}.status strong::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:currentColor}.status:has(.alarm){background:#391c25;border-color:#ba5c66}.status .alarm{color:#ffabb3}.cam,.map,.bot{border-color:#304352;background:#111e2a;border-radius:4px}.panelhead{background:#152533}.map .panelhead{border-color:#304352}.map{border-top:3px solid #78c6fb}.plan{background-color:#0c1b29;background-image:linear-gradient(#172b3d 1px,transparent 1px),linear-gradient(90deg,#172b3d 1px,transparent 1px);background-size:18px 18px}.photo span{background:#09121cd9}.icon{border-radius:3px}.task{color:#cee0ed;border-left:1px solid #394a58;padding-left:16px;font-weight:600}.charge{color:#dbebf8}.bot{justify-content:flex-start}.charge small{display:block;font:11px system-ui;margin-bottom:2px}.photo.lost img{visibility:hidden}.photo.lost{background:#15202c}.photo.lost span{inset:0;display:grid;place-items:center;color:#ffabb3;background:transparent}.eyebrow{color:#bed0de}
+@media(max-width:460px){.status{padding:8px;gap:6px}.status strong{font-size:14px}.row{gap:8px;flex-wrap:wrap}.bot{padding:12px;gap:8px}.task{padding-left:8px}}
+
+.plan{flex:none;height:clamp(340px,48vh,620px)}.status{display:grid;grid-template-columns:auto auto;column-gap:14px;row-gap:5px}.status strong{justify-self:end}.status small{grid-column:1/-1;color:#e6c7cc}.feeds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.feed-info{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;font-size:12px;color:#b2c3d2;font-variant-numeric:tabular-nums}.signal{color:#80e4bd}.offline .signal,.offline .task{color:#ffbb91}.task-info small{display:block;margin:5px 0 0 16px;font-variant-numeric:tabular-nums}.photo{height:auto;aspect-ratio:16/9}.bot{flex-wrap:wrap}
+@media(max-width:900px){.feeds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.row{align-items:flex-start;flex-direction:column;gap:12px}.status{width:100%;box-sizing:border-box}.plan{min-height:0;height:54vw}.feeds{gap:8px}.feed-info,.panelhead{padding:8px}.task-info small{margin-left:8px}}
+
+.feeds{grid-template-columns:repeat(2,minmax(0,1fr))}.feeds .photo{max-height:32vh}.marker{cursor:pointer;outline:none}.marker:hover circle,.marker:focus-visible circle,.marker[aria-expanded=true] circle{stroke:white;stroke-width:2}.popup{position:fixed;z-index:10;width:min(350px,calc(100vw - 24px));max-height:80vh;overflow:auto;background:#10202e;border:1px solid #7594ab;border-radius:6px;box-shadow:0 12px 40px #0009}.popup .bot,.popup .cam{border:0}.popup .bot{border-top:1px solid #344857}.popup .photo{aspect-ratio:2.2}.photo.lost{background:#35414a url(static.png) repeat;animation:static-shift .35s steps(1) infinite}.photo.lost span{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);padding:6px 10px;background:#101925ed;color:white;white-space:nowrap}@keyframes static-shift{33%{background-position:33px -29px}67%{background-position:-47px 17px}}@media(prefers-reduced-motion:reduce){.photo.lost{animation:none}}
+@media(max-width:540px){.feeds{grid-template-columns:1fr}}
+.events{width:100%;border-collapse:collapse;background:#111e2a;border:1px solid #304352;font-size:14px}.events th,.events td{text-align:left;padding:10px 14px;border-bottom:1px solid #304352}.events th{color:#b4c7d6;background:#152533;font-size:12px}.events td:first-child{font-family:monospace;color:#aec7d9}.events td:nth-child(-n+2){width:18%;white-space:nowrap}.events tr.warning td:last-child{color:#ffabb3}#events-title small{font-size:12px;font-weight:400;margin-left:8px}@media(max-width:540px){.events th,.events td{padding:8px;font-size:12px}}
+.events tbody tr{cursor:pointer}.events tbody tr:hover,.events tbody tr:focus-within{background:#213448}.event-link{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}.marker[aria-expanded=true] rect,.marker:focus-visible rect,.marker[aria-expanded=true] circle{stroke:#fff;stroke-width:3;filter:drop-shadow(0 0 4px #51baff)}.marker[aria-expanded=true] text{fill:#071325}
+.marker[aria-expanded=true] rect,.marker[aria-expanded=true] circle,.marker:focus-visible rect,.marker:focus-visible circle{stroke:#075f9c;stroke-width:3}@media(max-width:540px){.plan{height:auto;aspect-ratio:570/390}}
+.plan{background:#f5f7f8}.marker[data-device^="robot"] text{fill:white}.marker .camera-cone{pointer-events:none}
+</style>
+<main><header><div class="brand"><b>V/</b> VANGUARD <small> / S.W.A.T</small></div><span class="eyebrow">모의 상황 스냅샷</span></header>
+<div class="row"><h1>공항 관제 상황</h1><div class="status"><span>현재 상황</span><strong id="site" role="status">상태 수신 대기</strong><small id="cause"></small></div></div>
+<article class="map"><div class="panelhead"><strong>현장 지도</strong><span class="tag">5 cm / cell</span></div>
+<svg class="plan" viewBox="0 0 570 390" role="group" aria-label="실측 윤곽을 정리한 평면도. 파란색과 주황색 부채꼴은 두 AMR의 예시 카메라 방향.">
+<g transform="scale(5)" stroke="#414b59" stroke-linejoin="round">
+  <path d="M2 2 L76 3.5 L112 6 L111 66 L99 66 L99 76 L1 74 Z" fill="#f9d7a2" stroke-width="1.25"/>
+  <path d="M30.6 22.6 L29.3 74.6 M1.4 39.7 H13 M76.5 3.5 L74.8 49.4 M74.6 72.5 V75.8 M51.5 63.5 V75 M100.5 18.5 H111.8" fill="none" stroke-width="1.2"/>
+  <path d="M50.8 30.7 H58 V42.1 H50.8 Z M75.9 30.7 H82.5 V37.7 H75.9 Z M21.8 58.8 H29.4 V66.3 H21.8 Z" fill="#414b59"/>
+</g>
+<g class="marker" data-device="cctv2" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-cctv2" aria-label="CCTV 02 영상" transform="translate(467 54)"><rect x="-30" y="-10" width="60" height="20" rx="3" fill="#aacbf7"/><text y="4" text-anchor="middle" font-size="11" font-weight="bold">CCTV 02</text></g><g class="marker" data-device="cctv1" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-cctv1" aria-label="CCTV 01 영상" transform="translate(62 34)"><rect x="-30" y="-10" width="60" height="20" rx="3" fill="#aacbf7"/><text y="4" text-anchor="middle" font-size="11" font-weight="bold">CCTV 01</text></g><g class="marker" data-device="robot2" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-robot2" aria-label="AMR 02 영상 및 상태" transform="translate(184 166)"><g class="camera-cone" transform="rotate(75)" pointer-events="none" aria-hidden="true"><path d="M0 0 L72.75 -42 A84 84 0 0 1 72.75 42 Z" fill="#226bcb" fill-opacity=".31" stroke="#226bcb" stroke-width=".9"/><path d="M16 0 H28 M24 -3 L28 0 L24 3" fill="none" stroke="#226bcb" stroke-width="2"/></g><circle r="14" fill="#226bcb" stroke="white" stroke-width="1.5"/><text y="5" text-anchor="middle" font-family="monospace" font-weight="bold">02</text></g><g class="marker" data-device="robot8" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-robot8" aria-label="AMR 08 영상 및 상태" transform="translate(462 184)"><g class="camera-cone" transform="rotate(-48)" pointer-events="none" aria-hidden="true"><path d="M0 0 L72.75 -42 A84 84 0 0 1 72.75 42 Z" fill="#c46119" fill-opacity=".31" stroke="#c46119" stroke-width=".9"/><path d="M16 0 H28 M24 -3 L28 0 L24 3" fill="none" stroke="#c46119" stroke-width="2"/></g><circle r="14" fill="#c46119" stroke="white" stroke-width="1.5"/><text y="5" text-anchor="middle" font-family="monospace" font-weight="bold">08</text></g></svg>
+<div class="legend"><span>실측 기반 평면도 · 부채꼴은 카메라 시야각 예시</span><span>장비 표식에 마우스를 올리거나 눌러 상세 보기</span></div></article>
+<aside class="popup" id="popup-cctv1" aria-label="CCTV 01 상세" hidden></aside><aside class="popup" id="popup-cctv2" aria-label="CCTV 02 상세" hidden></aside><aside class="popup" id="popup-robot2" aria-label="AMR 02 상세" hidden></aside><aside class="popup" id="popup-robot8" aria-label="AMR 08 상세" hidden></aside><h2>CCTV 영상</h2><section class="feeds" id="feeds"></section><section aria-labelledby="events-title"><h2 id="events-title">최근 이벤트 <small>최근 5건 · 최신순</small></h2>
+<table class="events" aria-labelledby="events-title"><thead><tr><th scope="col">발생 시각</th><th scope="col">장비명</th><th scope="col">내용</th></tr></thead><tbody id="events"></tbody></table></section><footer><span>현장 사진 · 예시 장비 데이터</span><span>VANGUARD / UI</span></footer></main>
+<script>
+const channels = {cctv1:'CCTV 01',cctv2:'CCTV 02',robot2:'AMR 02',robot8:'AMR 08'};
+const clock = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function stamp(value) {
+  const date = new Date(value ?? Date.now());
+  return Number.isNaN(date.getTime()) ? '시각 미상' : clock.format(date);
+}
+const recent = [];
+function recordEvent(source, message, occurredAt, warning=false) {
+  const timestamp = new Date(occurredAt ?? Date.now()).getTime();
+  if (!Number.isFinite(timestamp)) return;
+  recent.unshift({timestamp,source,message,warning});
+  recent.sort((a,b) => b.timestamp-a.timestamp);
+  recent.splice(5);
+  const rows = document.getElementById('events');
+  rows.replaceChildren();
+  for (const entry of recent) {
+    const row = rows.insertRow();
+    row.classList.toggle('warning',entry.warning);
+    row.insertCell().textContent = stamp(entry.timestamp);
+    row.insertCell().textContent = channels[entry.source];
+    const link = document.createElement('button');
+    link.className = 'event-link';
+    link.textContent = entry.message;
+    link.setAttribute('aria-label',channels[entry.source]+' · '+entry.message+' · 지도와 영상 보기');
+    row.insertCell().append(link);
+    row.onclick = () => {
+      const marker = document.querySelector('[data-device="'+entry.source+'"]');
+      marker.scrollIntoView({block:'center',behavior:'instant'});
+      marker.focus({preventScroll:true});
+      openPreview(marker);
+    };
+  }
+}
+Object.entries(channels).forEach(([id,name],i) => {
+  document.getElementById(id.startsWith('robot') ? 'popup-'+id : 'feeds').insertAdjacentHTML('beforeend',`<article class="cam" id="feed-${id}"><div class="panelhead"><strong>${name}</strong><span class="tag">CH / 0${i+1}</span></div><div class="photo"><img src="site${i%2}.jpg" alt="새 시험장 배치 사진"><span>예시 화면</span></div><div class="feed-info"><b class="signal">수신 대기</b><span>마지막 수신 <time>—</time></span></div></article>`);
+});
+function renderVideo({channel,connected,receivedAt,occurredAt}, logChange=true) {
+  if (!Object.hasOwn(channels,channel) || typeof connected !== 'boolean') return;
+  const feed = document.getElementById('feed-'+channel);
+  const nextSignal = connected ? '수신 중' : '수신 중단';
+  const previousSignal = feed.querySelector('.signal').textContent;
+  if (logChange && previousSignal !== nextSignal) {
+    const message = connected && previousSignal === '수신 대기' ? '영상 수신 시작' : connected ? '영상 수신 재개' : '영상 수신 중단';
+    recordEvent(channel,message,occurredAt ?? (connected ? receivedAt : undefined),!connected);
+  }
+  feed.classList.toggle('offline',!connected);
+  feed.querySelector('.photo').classList.toggle('lost',!connected);
+  feed.querySelector('.photo span').textContent = connected ? '예시 화면' : '영상 수신 중단';
+  feed.querySelector('.signal').textContent = connected ? '수신 중' : '수신 중단';
+  if (connected) feed.querySelector('time').textContent = stamp(receivedAt);
+  if (panel && panel.id === 'popup-'+channel && channel.startsWith('cctv')) showCameraPreview(channel);
+}
+window.addEventListener('swat:video', ({detail}) => renderVideo(detail || {}));
+const states = ['순찰 중','수색 중','용의자 발견','인질 발견','폭탄 발견','충전 중'];
+const robots = {robot2:'02', robot8:'08'};
+for (const [robot,id] of Object.entries(robots)) {
+  document.getElementById('popup-'+robot).insertAdjacentHTML('beforeend', `<article class="bot" id="${robot}"><div class="icon ${id==='08'?'b8':''}">${id}</div><div><strong>AMR ${id}</strong><small>/${robot}</small></div><div class="task-info"><span class="task" role="status">미수신</span><small>마지막 상태 갱신 <time>—</time></small></div><div class="charge"><small>배터리</small><span>—</span><div class="meter"><i style="width:0"></i></div></div></article>`);
+}
+
+// The frontend bridge dispatches these events after receiving device messages.
+window.addEventListener('swat:amr', ({detail}) => {
+  if (!detail || !Object.hasOwn(robots,detail.robot)) return;
+  const card = document.getElementById(detail.robot);
+  if (detail.connected === false) {
+    card.classList.add('offline');
+    const task = card.querySelector('.task');
+    if (!task.textContent.startsWith('수신 중단')) task.textContent = '수신 중단 · ' + task.textContent;
+    return;
+  }
+  // Screen-space angle: clockwise degrees from the right edge of the map.
+  if (Number.isFinite(detail.cameraHeadingDeg)) {
+    document.querySelector('[data-device="'+detail.robot+'"] .camera-cone')
+      .setAttribute('transform','rotate('+detail.cameraHeadingDeg+')');
+  }
+  if (states.includes(detail.task)) {
+    if (card.querySelector('.task').textContent !== detail.task) {
+      recordEvent(detail.robot,'작업 상태 · '+detail.task,detail.updatedAt);
+    }
+    card.classList.remove('offline');
+    card.querySelector('.task').textContent = detail.task;
+    card.querySelector('time').textContent = stamp(detail.updatedAt);
+  }
+  const pct = detail.battery;
+  if (Number.isFinite(pct) && pct >= 0 && pct <= 100) {
+    card.querySelector('.charge span').textContent = Math.round(pct) + '%';
+    card.querySelector('.meter i').style.width = pct + '%';
+  }
+});
+window.addEventListener('swat:cctv', ({detail}) => {
+  if (!detail || !['cctv1','cctv2'].includes(detail.camera)) return;
+  if (!['dangerous_object_detected','camera_destroyed'].includes(detail.kind)) return;
+  const site = document.getElementById('site');
+  const reason = detail.kind === 'camera_destroyed' ? 'CCTV 파괴' : '위험 물체 인식';
+  recordEvent(detail.camera,reason,detail.occurredAt,true);
+  if (!site.classList.contains('alarm')) {
+    document.getElementById('cause').textContent = [stamp(detail.occurredAt),channels[detail.camera],reason].join(' · ');
+  }
+  site.textContent = '테러 상황 발생';
+  site.classList.add('alarm');
+  if (detail.kind === 'camera_destroyed') renderVideo({channel:detail.camera,connected:false},false);
+});
+// Keep the preview open while crossing from the marker to the panel.
+let activeMarker, panel, closeTimer;
+function closePreview() {
+  clearTimeout(closeTimer);
+  if (panel) panel.hidden = true;
+  if (activeMarker) activeMarker.setAttribute('aria-expanded','false');
+  activeMarker = panel = null;
+}
+function showCameraPreview(channel) {
+  const copy = document.getElementById('feed-'+channel).cloneNode(true);
+  copy.removeAttribute('id');
+  panel.replaceChildren(copy);
+}
+function openPreview(marker) {
+  closePreview();
+  activeMarker = marker;
+  panel = document.getElementById('popup-'+marker.dataset.device);
+  marker.setAttribute('aria-expanded','true');
+  if (marker.dataset.device.startsWith('cctv')) showCameraPreview(marker.dataset.device);
+  panel.hidden = false;
+  positionPreview();
+}
+function positionPreview() {
+  if (!panel) return;
+  const anchor = activeMarker.getBoundingClientRect();
+  const right = anchor.right + 6;
+  panel.style.left = Math.max(8, right + panel.offsetWidth < innerWidth ? right : anchor.left - panel.offsetWidth - 6) + 'px';
+  panel.style.top = Math.max(8, Math.min(anchor.top,innerHeight-panel.offsetHeight-8)) + 'px';
+}
+function deferClose() { clearTimeout(closeTimer); closeTimer = setTimeout(closePreview,250); }
+for (const marker of document.querySelectorAll('.marker')) {
+  marker.onpointerenter = marker.onfocus = marker.onclick = () => openPreview(marker);
+  marker.onpointerleave = marker.onblur = deferClose;
+  marker.onkeydown = event => {
+    if (['Enter',' '].includes(event.key)) { event.preventDefault(); openPreview(marker); }
+  };
+}
+for (const preview of document.querySelectorAll('.popup')) {
+  preview.onpointerenter = () => clearTimeout(closeTimer);
+  preview.onpointerleave = deferClose;
+}
+document.addEventListener('keydown',event => { if(event.key==='Escape') closePreview(); });
+document.addEventListener('pointerdown',event => { if (!event.target.closest('.marker,.popup')) closePreview(); });
+window.addEventListener('resize',closePreview);
+window.addEventListener('scroll',positionPreview);
+// Initial sample telemetry for the standalone mockup.
+for (const detail of [{robot:'robot2',task:'순찰 중',battery:86,updatedAt:'2026-12-29T14:32:07+09:00'},{robot:'robot8',task:'충전 중',battery:72,updatedAt:'2026-12-29T14:32:06+09:00'}]) {
+  window.dispatchEvent(new CustomEvent('swat:amr',{detail}));
+}
+Object.keys(channels).forEach((channel,index) => {
+  renderVideo({channel,connected:true,receivedAt:'2026-12-29T14:32:0'+index+'+09:00'});
+  renderVideo({channel,connected:true,receivedAt:'2026-12-29T14:32:08+09:00'});
+});
+document.getElementById('site').textContent = '안전';
+window.dispatchEvent(new CustomEvent('swat:cctv',{detail:{camera:'cctv2',kind:'camera_destroyed',occurredAt:'2026-12-29T14:32:09+09:00'}}));
+</script></html>

@@ -1,0 +1,253 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" compressed="false">
+  <diagram id="swat-ros2" name="Vanguard PSIM · 관제 UI">
+    <mxGraphModel grid="1" gridSize="10" guides="1" connect="1" arrows="1" page="1" pageScale="1" pageWidth="2520" pageHeight="1110">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="heading" value="VANGUARD PSIM   /   관제 UI 시스템 아키텍처" parent="1" vertex="1" style="text;strokeColor=none;fillColor=none;align=left;fontSize=32;fontColor=#314959;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="30" y="10" width="1700" height="55" />
+        </mxCell>
+        <mxCell id="legend" value="[구현] 브라우저 모의 동작     [명세] v0.2 연동 설계     ★ 추가 제안     ━ ROS 2 토픽     주황 /events     ┄ 웹 전달·DB 접근" parent="1" vertex="1" style="text;strokeColor=none;fillColor=none;align=left;fontSize=18;fontColor=#314959;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="30" y="66" width="2400" height="35" />
+        </mxCell>
+        <mxCell id="devices" value="현장 입력 · 장비별 ROS 노드   [명세]" parent="1" vertex="1" style="swimlane;startSize=48;horizontal=1;collapsible=0;rounded=1;align=left;spacingLeft=16;fontSize=20;fontStyle=1;fillColor=#DAEAF2;swimlaneFillColor=#FAFCFD;strokeColor=#A8BDCA;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="30" y="110" width="370" height="875" />
+        </mxCell>
+        <mxCell id="server" value="관제 PC · 상태 판정과 저장   [명세]" parent="1" vertex="1" style="swimlane;startSize=48;horizontal=1;collapsible=0;rounded=1;align=left;spacingLeft=16;fontSize=20;fontStyle=1;fillColor=#DDEDE9;swimlaneFillColor=#FAFCFD;strokeColor=#A8BDCA;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="420" y="110" width="1150" height="875" />
+        </mxCell>
+        <mxCell id="front" value="브라우저 · Vanguard PSIM   [구현]" parent="1" vertex="1" style="swimlane;startSize=48;horizontal=1;collapsible=0;rounded=1;align=left;spacingLeft=16;fontSize=20;fontStyle=1;fillColor=#E4EAF8;swimlaneFillColor=#FAFCFD;strokeColor=#A8BDCA;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="1590" y="110" width="895" height="875" />
+        </mxCell>
+        <mxCell id="cam" value="CCTV 카메라 노드 × 2" parent="devices" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="32" y="112" width="274" height="46" />
+        </mxCell>
+        <mxCell id="monitor" value="camera_monitor" parent="devices" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="32" y="245" width="274" height="46" />
+        </mxCell>
+        <mxCell id="rc" value="AMR 카메라 노드 × 2" parent="devices" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="32" y="507" width="274" height="46" />
+        </mxCell>
+        <mxCell id="bat" value="AMR 배터리 노드 × 2" parent="devices" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="32" y="577" width="274" height="46" />
+        </mxCell>
+        <mxCell id="pose" value="/{robot}/pose_bridge" parent="devices" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="32" y="647" width="274" height="46" />
+        </mxCell>
+        <mxCell id="task" value="★ task_state_bridge × 2" parent="devices" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="32" y="717" width="274" height="46" />
+        </mxCell>
+        <mxCell id="det" value="물품 감지 노드" parent="server" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="120" y="112" width="188" height="46" />
+        </mxCell>
+        <mxCell id="event" value="/events" parent="server" vertex="1" style="ellipse;fontSize=17;fillColor=#FFF0D9;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="395" y="210" width="130" height="60" />
+        </mxCell>
+        <mxCell id="state" value="site_manager" parent="server" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="630" y="113" width="180" height="54" />
+        </mxCell>
+        <mxCell id="store" value="event_store" parent="server" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="630" y="312" width="180" height="54" />
+        </mxCell>
+        <mxCell id="db" value="SQLite" parent="server" vertex="1" style="shape=cylinder3;boundedLbl=1;fontSize=17;fillColor=#F0F3F6;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="630" y="405" width="180" height="57" />
+        </mxCell>
+        <mxCell id="map" value="map_server" parent="server" vertex="1" style="rounded=1;fontSize=17;fillColor=#FFFFFF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="125" y="792" width="185" height="46" />
+        </mxCell>
+        <mxCell id="bridge" value="web_bridge" parent="server" vertex="1" style="rounded=1;fontSize=17;fillColor=#CEE5F1;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="980" y="63" width="140" height="770" />
+        </mxCell>
+        <mxCell id="camkey" value="CCTV 01 · 02  /  고정 카메라" parent="devices" vertex="1" style="text;align=left;fontStyle=1;fontSize=18;strokeColor=none;fillColor=none;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="30" y="63" width="318" height="36" />
+        </mxCell>
+        <mxCell id="amrkey" value="AMR 02 · 08  /  기체 센서" parent="devices" vertex="1" style="text;align=left;fontStyle=1;fontSize=18;strokeColor=none;fillColor=none;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="30" y="455" width="318" height="36" />
+        </mxCell>
+        <mxCell id="bottom" value="{cam} = cctv1 / cctv2       {robot} = robot2 / robot8       실선은 발행 → 구독 방향. 우측의 swat:* 는 브라우저 내부 이벤트이며 실제 ROS 연결은 예정." parent="1" vertex="1" style="text;strokeColor=none;fillColor=none;align=left;fontSize=17;fontColor=#314959;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="30" y="995" width="2400" height="45" />
+        </mxCell>
+        <mxCell id="mock" value="모의 입력&#10;사진 2장 · 시뮬레이터" parent="front" vertex="1" style="rounded=1;fontSize=17;fillColor=#EEF2FF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="220" y="80" width="260" height="80" />
+        </mxCell>
+        <mxCell id="ui" value="브라우저 내부 입력&#10;swat:video · swat:amr&#10;swat:cctv" parent="front" vertex="1" style="rounded=1;fontSize=17;fillColor=#EEF2FF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="200" y="294" width="282" height="115" />
+        </mxCell>
+        <mxCell id="kpi" value="장비 수신 현황 · 현장 경보&#10;연결 수 / 이상 장비 수 / SOP" parent="front" vertex="1" style="rounded=1;fontSize=17;fillColor=#EEF2FF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="590" y="65" width="275" height="90" />
+        </mxCell>
+        <mxCell id="media" value="통합관제 · 지도 전용 · 영상 2×2&#10;지도 표식 / 영상 / AMR 상태" parent="front" vertex="1" style="rounded=1;fontSize=17;fillColor=#EEF2FF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="570" y="245" width="305" height="90" />
+        </mxCell>
+        <mxCell id="recent" value="최근 이벤트 · 메모리 5건&#10;발생 시각 내림차순 / 경고 필터" parent="front" vertex="1" style="rounded=1;fontSize=17;fillColor=#EEF2FF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="580" y="460" width="290" height="90" />
+        </mxCell>
+        <mxCell id="select" value="우측 선택 상세&#10;사건 발생 시각 + 현재 채널" parent="front" vertex="1" style="rounded=1;fontSize=17;fillColor=#EEF2FF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="580" y="666" width="290" height="90" />
+        </mxCell>
+        <mxCell id="pop" value="장비 팝업&#10;현재 영상 / AMR 작업·배터리" parent="front" vertex="1" style="rounded=1;fontSize=17;fillColor=#EEF2FF;strokeColor=#7391A2;fontColor=#17374A;strokeWidth=1.5;fontFamily=Helvetica;whiteSpace=wrap;html=0;">
+          <mxGeometry as="geometry" x="145" y="655" width="305" height="90" />
+        </mxCell>
+        <mxCell id="c-det" parent="1" source="cam" target="det" value="/{cam}/image · 영상" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.019607843137254832">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c-web" parent="1" source="cam" target="bridge" value="/{cam}/image · 영상" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.15217391304347827;entryX=0.0;entryY=0.015584415584415584;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="-0.3267148014440433">
+            <Array as="points">
+              <mxPoint x="375" y="229" />
+              <mxPoint x="375" y="185" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d-event" parent="1" source="det" target="event" value="/events" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#9F602A;fontColor=#9F602A;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.5053191489361702;exitY=1.0;entryX=0.038461538461538464;entryY=0.18333333333333332;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.30645161290322576">
+            <Array as="points">
+              <mxPoint x="635" y="331" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-event" parent="1" source="monitor" target="event" value="/events" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#9F602A;fontColor=#9F602A;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.34782608695652173;entryX=0.0;entryY=0.48333333333333334;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.05389221556886237">
+            <Array as="points">
+              <mxPoint x="665" y="371" />
+              <mxPoint x="665" y="349" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-web" parent="1" source="monitor" target="bridge" value="/{cam}/link · 연결 상태" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.6956521739130435;entryX=0.0;entryY=0.5584415584415584;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="-0.025000000000000022">
+            <Array as="points">
+              <mxPoint x="375" y="387" />
+              <mxPoint x="375" y="603" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-state" parent="1" source="event" target="state" value="/events" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#9F602A;fontColor=#9F602A;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.8846153846153846;exitY=0.16666666666666666;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.5800000000000001">
+            <Array as="points">
+              <mxPoint x="974" y="330" />
+              <mxPoint x="974" y="250" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s-event" parent="1" source="state" target="event" value="/events" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#9F602A;fontColor=#9F602A;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.4444444444444444;exitY=0.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="-0.1662269129287599">
+            <Array as="points">
+              <mxPoint x="1130" y="207" />
+              <mxPoint x="880" y="207" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s-web" parent="1" source="state" target="bridge" value="/site/state · 현장 상태" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.1;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="-0.05882352941176472">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-web" parent="1" source="event" target="bridge" value="★ /events · 신규 사건" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#9F602A;fontColor=#9F602A;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.22987012987012986;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="-0.05494505494505497">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-store" parent="1" source="event" target="store" value="/events" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#9F602A;fontColor=#9F602A;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.5;exitY=1.0;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.3138075313807531">
+            <Array as="points">
+              <mxPoint x="880" y="449" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="save" parent="1" source="store" target="db" value="저장" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;dashed=1;">
+          <mxGeometry as="geometry" relative="1" x="0.6923076923076923">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="query" parent="1" source="db" target="bridge" value="★ 최근 5건 조회" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5263157894736842;entryX=0.0;entryY=0.4831168831168831;exitPerimeter=0;entryPerimeter=0;dashed=1;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rc-web" parent="1" source="rc" target="bridge" value="/{robot}/image · 영상" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.6064935064935065;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.05451127819548862">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="bat-web" parent="1" source="bat" target="bridge" value="/{robot}/battery · 배터리" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.6974025974025974;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.05451127819548862">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="pose-web" parent="1" source="pose" target="bridge" value="/{robot}/pose · 위치" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.7883116883116883;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.05451127819548862">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="task-web" parent="1" source="task" target="bridge" value="★ /{robot}/task_state · 작업 상태" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.8792207792207792;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.05451127819548862">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="map-web" parent="1" source="map" target="bridge" value="/map · 공용 지도" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.5;entryX=0.0;entryY=0.9766233766233766;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="-0.3880597014925373">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="web-ui" parent="1" source="bridge" target="ui" value="★ 웹 어댑터" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.37402597402597404;entryX=0.0;entryY=0.4956521739130435;exitPerimeter=0;entryPerimeter=0;dashed=1;">
+          <mxGeometry as="geometry" relative="1" x="-0.040000000000000036">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sim-ui" parent="1" source="mock" target="ui" value="로컬 입력" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.5;exitY=1.0;entryX=0.5319148936170213;entryY=0.008695652173913044;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.007407407407407307">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ui-kpi" parent="1" source="ui" target="kpi" value="상태" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.9219858156028369;exitY=0.0;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.7579617834394905">
+            <Array as="points">
+              <mxPoint x="2095" y="404" />
+              <mxPoint x="2095" y="220" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ui-media" parent="1" source="ui" target="media" value="채널·장비" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=1.0;exitY=0.1826086956521739;entryX=0.0;entryY=0.7777777777777778;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.0">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ui-recent" parent="1" source="ui" target="recent" value="상태 전이 기록" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.6382978723404256;exitY=1.0;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.32432432432432434">
+            <Array as="points">
+              <mxPoint x="1970" y="615" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="recent-detail" parent="1" source="recent" target="select" value="사건 선택 · 장비 ID" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.034482758620689724">
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="media-pop" parent="1" source="media" target="pop" value="표식 선택" edge="1" style="edgeStyle=none;rounded=0;endArrow=block;endFill=1;strokeWidth=1.6;strokeColor=#486D80;fontColor=#486D80;fontSize=15;labelBackgroundColor=#FAFCFD;exitX=0.0;exitY=0.2777777777777778;entryX=0.5081967213114754;entryY=0.0;exitPerimeter=0;entryPerimeter=0;dashed=0;">
+          <mxGeometry as="geometry" relative="1" x="0.5114503816793894">
+            <Array as="points">
+              <mxPoint x="2120" y="380" />
+              <mxPoint x="2120" y="735" />
+              <mxPoint x="1890" y="735" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-13" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

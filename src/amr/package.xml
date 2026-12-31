@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>vanguard_amr</name>
+  <version>0.1.0</version>
+  <description>Vanguard AMR docking command receiver</description>
+  <maintainer email="maintainer@example.com">Vanguard AMR team</maintainer>
+  <license>LicenseRef-Project-Internal</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>irobot_create_msgs</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

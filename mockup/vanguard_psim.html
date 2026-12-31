@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VANGUARD PSIM · 공항 통합보안관제 시스템</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --chrome-bg: #cfd7e3;
+      --header-bg: #1c2738;
+      --pane-bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border-strong: #b8c4d4;
+      --border-soft: #d9e1ec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--chrome-bg);
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      overflow-x: hidden;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    /* Control Room Workstation Pane */
+    .ws-pane {
+      background: var(--card-bg);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .ws-pane-head {
+      background: linear-gradient(180deg, #f1f5f9 0%, #e4ebf3 100%);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Global Alert Pill in Dark Steel Header */
+    @keyframes alarm-pulse-bar {
+      0%, 100% { background-color: #991b1b; border-color: #f87171; }
+      50% { background-color: #b91c1c; border-color: #fca5a5; }
+    }
+    .status-bar.is-alarm {
+      animation: alarm-pulse-bar 1.35s ease-in-out infinite;
+    }
+    .status-bar.is-safe {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+
+    /* Architectural CAD Map Canvas (Bright Steel-Blueprint) */
+    .map-grid-bg {
+      background-color: #d6dfe9;
+      background-image:
+        linear-gradient(rgba(30, 41, 59, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 41, 59, 0.08) 1px, transparent 1px),
+        linear-gradient(rgba(30, 41, 59, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 41, 59, 0.035) 1px, transparent 1px);
+      background-size: 90px 90px, 90px 90px, 18px 18px, 18px 18px;
+    }
+    .map-grid-bg.no-grid { background-image: none; }
+
+    .marker { cursor: pointer; outline: none; }
+    .marker:hover .marker-body,
+    .marker:focus-visible .marker-body,
+    .marker[aria-expanded="true"] .marker-body {
+      stroke: #0f172a;
+      stroke-width: 2.6;
+      filter: drop-shadow(0 2px 7px rgba(2, 132, 199, 0.65));
+    }
+    @keyframes ring-ping {
+      0% { r: 14; opacity: 0.9; }
+      100% { r: 30; opacity: 0; }
+    }
+    .alarm-ring { animation: ring-ping 1.35s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+    /* VMS Camera Tile */
+    .cam {
+      border: 2px solid #94a3b8;
+      background: #131c2b;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+    .cam.selected {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 1px #0284c7;
+    }
+    .cam.offline { border-color: #dc2626; }
+    .photo {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #131c2b;
+      overflow: hidden;
+    }
+    .photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo img.img-missing { display: none; }
+    .photo .fallback-feed {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(51, 65, 85, 0.55), rgba(15, 23, 42, 0.94) 78%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px);
+    }
+    .photo.lost img,
+    .photo.lost .fallback-feed { opacity: 0.14; }
+    .photo.lost::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.07) 0px, rgba(255,255,255,0.07) 2px, transparent 2px, transparent 4px),
+        radial-gradient(rgba(255,255,255,0.16) 1px, transparent 0);
+      background-size: 100% 4px, 6px 6px;
+      animation: static-noise 0.25s steps(2) infinite;
+      pointer-events: none;
+    }
+    @keyframes static-noise {
+      0% { background-position: 0 0, 0 0; }
+      50% { background-position: 0 2px, 3px -2px; }
+      100% { background-position: 0 0, -2px 3px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .photo.lost::before, .alarm-ring, .status-bar.is-alarm { animation: none; }
+    }
+    .photo .lost-badge {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      align-items: center;
+      justify-content: center;
+    }
+    .photo.lost .lost-badge { display: flex; }
+
+    /* Popup Preview */
+    .popup {
+      position: fixed;
+      z-index: 50;
+      width: min(330px, calc(100vw - 24px));
+      max-height: 80vh;
+      overflow: auto;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      border-radius: 4px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.32);
+    }
+
+    /* Dense PSIM Audit Table */
+    .events { width: 100%; border-collapse: collapse; }
+    .events th {
+      position: sticky;
+      top: 0;
+      background: #e6ecf4;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      padding: 5px 8px;
+      border-bottom: 1px solid #b8c4d4;
+      z-index: 1;
+    }
+    .events td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 11px;
+      vertical-align: middle;
+    }
+    .events tbody tr { cursor: pointer; }
+    .events tbody tr:hover { background: #f1f5f9; }
+    .events tbody tr.warning { background: #fef2f2; }
+    .events tbody tr.warning:hover { background: #fee2e2; }
+    .events tbody tr.warning td:first-child { border-left: 3px solid #dc2626; }
+    .events tbody tr:not(.warning) td:first-child { border-left: 3px solid #0284c7; }
+    .event-link {
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      padding: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen flex flex-col bg-[#cfd7e3] text-slate-900">
+
+  <!-- TOP CONTROL ROOM STEEL HEADER BAR -->
+  <header class="bg-[#1c2738] text-slate-100 border-b border-slate-700 px-3 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Left: System Identity + Layout Switcher -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="px-2 py-0.5 rounded-sm bg-sky-500 text-slate-950 font-mono-tech font-bold text-xs tracking-tighter">V/</span>
+        <div class="leading-tight">
+          <div class="text-xs font-bold tracking-wider text-white">VANGUARD PSIM <span class="text-sky-400 font-semibold">· S.W.A.T</span></div>
+          <div class="text-[10px] text-slate-400">ICN T1 통합보안관제실 · OP-01</div>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-slate-700 hidden md:block"></div>
+
+      <!-- Workstation Mode Tabs -->
+      <div class="hidden md:flex items-center gap-1 text-[11px] shrink-0">
+        <button type="button" data-layout="split" class="layout-btn px-2 py-1 rounded-sm border border-sky-400 bg-sky-500/20 text-sky-200 font-semibold">통합관제</button>
+        <button type="button" data-layout="map" class="layout-btn px-2 py-1 rounded-sm border border-slate-600 bg-slate-800/70 hover:bg-slate-700 text-slate-300">지도확대</button>
+        <button type="button" data-layout="video" class="layout-btn px-2 py-1 rounded-sm border border-slate-600 bg-slate-800/70 hover:bg-slate-700 text-slate-300">영상 2×2</button>
+      </div>
+    </div>
+
+    <!-- Center: Global Security Alert Banner -->
+    <div id="status-bar" class="status-bar is-safe flex items-center gap-2 px-3 py-1 rounded-sm border text-xs min-w-0">
+      <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+      <span class="text-[11px] text-slate-300 font-medium hidden sm:inline shrink-0">보안등급</span>
+      <strong id="site" role="status" class="font-bold text-emerald-300 shrink-0">상태 수신 대기</strong>
+      <small id="cause" class="text-[11px] font-mono-tech text-red-100 truncate"></small>
+    </div>
+
+    <!-- Right: KPIs, Live KST Clock, Sim Menu -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="hidden xl:flex items-center gap-2 text-[11px] font-mono-tech bg-slate-900/80 border border-slate-700 rounded-sm px-2 py-1">
+        <span class="text-slate-400">CCTV</span><strong id="kpi-cctv" class="text-emerald-400">2/2</strong>
+        <span class="text-slate-600">|</span>
+        <span class="text-slate-400">AMR</span><strong id="kpi-amr" class="text-sky-400">2/2</strong>
+        <span class="text-slate-600">|</span>
+        <span class="text-slate-400">경보</span><strong id="kpi-alarms" class="text-rose-400">0</strong>
+      </div>
+
+      <div class="hidden sm:flex items-center gap-1.5 text-[11px] font-mono-tech bg-slate-900/80 border border-slate-700 rounded-sm px-2 py-1 text-slate-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="live-clock">--:--:--</span>
+        <span class="text-slate-400">KST</span>
+      </div>
+
+      <div class="relative">
+        <button id="btn-sim-menu" type="button" class="px-2 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-medium text-slate-100 flex items-center gap-1">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span class="hidden sm:inline">모의 테스트</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+        </button>
+        <div id="sim-menu" class="hidden absolute right-0 mt-1 w-52 bg-white border border-slate-300 rounded-sm shadow-xl p-1 text-xs text-slate-800 z-50 space-y-0.5">
+          <div class="px-2 py-1 text-[10px] font-mono-tech text-slate-500 border-b border-slate-100">PSIM 이벤트 시뮬레이터</div>
+          <button type="button" id="sim-cctv-destroy" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-red-50 text-red-700 flex items-center gap-2"><i data-lucide="video-off" class="w-3.5 h-3.5"></i>CCTV 02 파괴 경보</button>
+          <button type="button" id="sim-cctv-danger" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-amber-50 text-amber-800 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>CCTV 01 위험 물체 인식</button>
+          <button type="button" id="sim-amr-suspect" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-rose-50 text-rose-700 flex items-center gap-2"><i data-lucide="bot" class="w-3.5 h-3.5"></i>AMR 02 용의자 발견</button>
+          <button type="button" id="sim-amr-search" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-sky-50 text-sky-700 flex items-center gap-2"><i data-lucide="radar" class="w-3.5 h-3.5"></i>AMR 08 수색 투입</button>
+          <div class="h-px bg-slate-200 my-1"></div>
+          <button type="button" id="sim-reset-safe" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-emerald-50 text-emerald-700 flex items-center gap-2"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i>안전 상태 복구</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAP-CENTRIC WORKSPACE: LEFT/CENTER GIANT MAP STAGE (9 cols) + RIGHT INSPECTOR DOCK (3 cols) -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-1.5 p-1.5 min-h-0">
+
+    <!-- PRIMARY STAGE (9 cols): MAP-FIRST DOMINANT VIEWPORT + COLLAPSIBLE BOTTOM VMS STRIP -->
+    <section class="lg:col-span-9 flex flex-col gap-1.5 min-h-0">
+
+      <!-- GIANT 2D SECURITY CAD MAP (Centerpiece of Main Screen) -->
+      <article id="pane-map" class="ws-pane flex-[2.2] relative min-h-[380px]">
+        <div class="ws-pane-head">
+          <div class="flex items-center gap-2">
+            <button id="btn-toggle-tree" type="button" class="px-2 py-0.5 rounded-sm border border-slate-400 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold flex items-center gap-1" title="장비 트리·출입통제 열기/닫기">
+              <i data-lucide="folder-tree" class="w-3.5 h-3.5 text-sky-700"></i>
+              <span>장비 트리</span>
+            </button>
+            <strong class="text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="map" class="w-3.5 h-3.5 text-sky-700"></i>
+              2D 현장 전술 평면도 · T1 3F 출국장
+            </strong>
+            <span class="text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-sky-100 border border-sky-300 text-sky-900">5cm/cell</span>
+          </div>
+          <div class="flex items-center gap-1 text-[11px]">
+            <button id="toggle-fov" type="button" class="px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium">CCTV 시야각</button>
+            <button id="toggle-grid" type="button" class="px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium">격자</button>
+            <div class="flex items-center bg-white border border-slate-300 rounded-sm overflow-hidden ml-1">
+              <button id="map-zoom-in" type="button" title="확대" class="px-2 py-0.5 hover:bg-slate-100 text-slate-700 font-mono-tech">+</button>
+              <button id="map-zoom-out" type="button" title="축소" class="px-2 py-0.5 hover:bg-slate-100 text-slate-700 border-l border-slate-200 font-mono-tech">−</button>
+              <button id="map-zoom-reset" type="button" title="초기화" class="px-2 py-0.5 hover:bg-slate-100 text-slate-700 border-l border-slate-200 text-[10px] font-mono-tech">1:1</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map Viewport with Floating Collapsible Device Tree Overlay -->
+        <div id="map-viewport" class="map-grid-bg relative flex-1 overflow-hidden flex items-center justify-center">
+
+          <!-- Floating Device Tree & ACS Drawer (collapsed by default so map is 100% center stage) -->
+          <aside id="floating-tree" class="hidden absolute top-2.5 left-2.5 bottom-9 z-20 w-56 bg-white/95 backdrop-blur border border-slate-400 rounded-sm shadow-xl flex flex-col overflow-hidden">
+            <div class="px-2.5 py-1.5 bg-slate-100 border-b border-slate-300 flex items-center justify-between text-[11px] font-semibold text-slate-800">
+              <span>장비 · 출입통제 (ACS)</span>
+              <button id="btn-close-tree" type="button" class="text-slate-500 hover:text-slate-800"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="p-2 space-y-2.5 overflow-y-auto flex-1 text-[11px]">
+              <div>
+                <div class="font-semibold text-slate-500 text-[10px] uppercase mb-1 px-1">고정 CCTV (2)</div>
+                <div id="tree-cctv" class="space-y-0.5">
+                  <button type="button" data-tree-device="cctv1" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-cctv1" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">CCTV 01</span></span>
+                    <span class="text-[10px] text-slate-500">서측입구</span>
+                  </button>
+                  <button type="button" data-tree-device="cctv2" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-cctv2" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">CCTV 02</span></span>
+                    <span class="text-[10px] text-slate-500">GATE 01</span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div class="font-semibold text-slate-500 text-[10px] uppercase mb-1 px-1">정찰 AMR (2)</div>
+                <div id="tree-amr" class="space-y-0.5">
+                  <button type="button" data-tree-device="robot2" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-robot2" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">AMR 02</span></span>
+                    <span id="tree-sub-robot2" class="text-[10px] font-mono-tech text-slate-500">순찰 중</span>
+                  </button>
+                  <button type="button" data-tree-device="robot8" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-robot8" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">AMR 08</span></span>
+                    <span id="tree-sub-robot8" class="text-[10px] font-mono-tech text-slate-500">충전 중</span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div class="font-semibold text-slate-500 text-[10px] uppercase mb-1 px-1">출입통제 ACS (3)</div>
+                <div id="acs-list" class="space-y-1">
+                  <button type="button" data-door="door1" class="door-btn w-full flex items-center justify-between px-2 py-1 rounded-sm border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left">
+                    <span class="text-slate-700">GATE 01 방화문</span>
+                    <span class="door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-red-100 text-red-700 font-semibold">봉쇄</span>
+                  </button>
+                  <button type="button" data-door="door2" class="door-btn w-full flex items-center justify-between px-2 py-1 rounded-sm border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left">
+                    <span class="text-slate-700">보안검색대 통로</span>
+                    <span class="door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-emerald-100 text-emerald-700 font-semibold">정상</span>
+                  </button>
+                  <button type="button" data-door="door3" class="door-btn w-full flex items-center justify-between px-2 py-1 rounded-sm border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left">
+                    <span class="text-slate-700">특수부대 진입문</span>
+                    <span class="door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-sky-100 text-sky-700 font-semibold">개방</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Floating Scale Bar & Compass Rose HUD (Authentic GIS/Security Map feel) -->
+          <div class="pointer-events-none absolute top-2.5 right-2.5 z-10 flex items-center gap-2 bg-white/85 backdrop-blur border border-slate-300 rounded-sm px-2 py-1 text-[10px] font-mono-tech text-slate-600 shadow-sm">
+            <span class="flex items-center gap-1 font-bold text-slate-800"><i data-lucide="compass" class="w-3 h-3 text-sky-700"></i>N</span>
+            <span class="text-slate-300">|</span>
+            <span>SCALE 1:200</span>
+            <span class="inline-block w-10 h-1.5 border-x border-b border-slate-600"></span>
+            <span>10m</span>
+          </div>
+
+          <!-- SVG 2D Airport CAD / Occupancy Grid Map -->
+          <svg id="site-map-svg" class="w-full h-full max-h-full transition-transform duration-150" viewBox="0 0 570 390" role="group" aria-label="터틀봇 실측 점유 지도. 원본에서 180도 회전. 장비 위치는 예시.">
+            <!-- CAD Floorplan Fallback (automatically hidden when swat-map-preview.png loads) -->
+            <g id="fallback-floorplan">
+              <!-- Outer Airport Terminal Slab -->
+              <rect x="18" y="14" width="534" height="362" fill="#f8fafc" stroke="#334155" stroke-width="2.8" />
+              <!-- Subtle Zone Shading -->
+              <rect x="20" y="16" width="154" height="358" fill="#f1f5f9" />
+              <rect x="408" y="16" width="142" height="106" fill="#fef2f2" opacity="0.65" />
+              <!-- Counters & Structures -->
+              <rect x="44" y="68" width="96" height="38" fill="#e2e8f0" stroke="#64748b" stroke-width="1.4" />
+              <rect x="44" y="136" width="96" height="38" fill="#e2e8f0" stroke="#64748b" stroke-width="1.4" />
+              <rect x="44" y="208" width="96" height="46" fill="#e2e8f0" stroke="#64748b" stroke-width="1.4" />
+              <!-- Security Partition Walls -->
+              <line x1="176" y1="14" x2="176" y2="128" stroke="#334155" stroke-width="4" />
+              <line x1="176" y1="204" x2="176" y2="376" stroke="#334155" stroke-width="4" />
+              <!-- Central Duty-Free Island -->
+              <rect x="232" y="116" width="122" height="96" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5" />
+              <!-- Gate Partition Walls -->
+              <line x1="406" y1="14" x2="406" y2="112" stroke="#334155" stroke-width="4" />
+              <line x1="406" y1="176" x2="406" y2="256" stroke="#334155" stroke-width="4" />
+              <line x1="406" y1="306" x2="406" y2="376" stroke="#334155" stroke-width="4" />
+              <!-- ACS Locked Fire Door indicator -->
+              <line x1="406" y1="112" x2="406" y2="176" stroke="#dc2626" stroke-width="3.2" stroke-dasharray="5 3" />
+              <!-- Architectural Zone Labels -->
+              <g fill="#475569" font-size="10" font-family="Inter, sans-serif" font-weight="600" text-anchor="middle">
+                <text x="92" y="91">체크인 카운터 A</text>
+                <text x="92" y="159">체크인 카운터 B</text>
+                <text x="92" y="235">보안 검색대</text>
+                <text x="293" y="168">중앙 면세 홀 (3F)</text>
+                <text x="480" y="75" fill="#991b1b">GATE 01 · 경보 구역</text>
+                <text x="480" y="218">GATE 02 · 중앙</text>
+                <text x="480" y="336">GATE 03 · 남측</text>
+              </g>
+            </g>
+
+            <!-- Actual TurtleBot Occupancy Grid Image (loaded automatically in local repo) -->
+            <image id="map-real-img" data-src="" width="570" height="390" style="image-rendering:pixelated;display:none" />
+
+            <!-- CCTV FOV Cones -->
+            <g id="layer-fov">
+              <path id="fov-cctv1" d="M 62 34 L 180 78 A 125 125 0 0 1 92 155 Z" fill="rgba(2, 132, 199, 0.14)" stroke="rgba(2, 132, 199, 0.45)" stroke-width="1" />
+              <path id="fov-cctv2" d="M 467 54 L 352 108 A 125 125 0 0 0 432 176 Z" fill="rgba(2, 132, 199, 0.14)" stroke="rgba(2, 132, 199, 0.45)" stroke-width="1" />
+            </g>
+
+            <!-- AMR Patrol Paths -->
+            <g stroke-dasharray="5 4" fill="none" opacity="0.9">
+              <path d="M 184 166 L 222 105 L 330 92" stroke="#16a34a" stroke-width="2.2" />
+              <path d="M 462 184 L 462 282 L 385 282" stroke="#0284c7" stroke-width="2.2" />
+            </g>
+
+            <!-- Alarm Pulse Rings -->
+            <g id="alarm-rings">
+              <circle id="ring-cctv1" cx="62" cy="34" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+              <circle id="ring-cctv2" cx="467" cy="54" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+              <circle id="ring-robot2" cx="184" cy="166" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+              <circle id="ring-robot8" cx="462" cy="184" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+            </g>
+
+            <!-- Interactive Device Markers -->
+            <g class="marker" data-device="cctv1" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-cctv1" aria-label="CCTV 01 영상" transform="translate(62 34)">
+              <rect class="marker-body" x="-32" y="-11" width="64" height="22" rx="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.6" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">CCTV 01</text>
+            </g>
+            <g class="marker" data-device="cctv2" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-cctv2" aria-label="CCTV 02 영상" transform="translate(467 54)">
+              <rect class="marker-body" x="-32" y="-11" width="64" height="22" rx="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.6" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">CCTV 02</text>
+            </g>
+            <g class="marker" data-device="robot2" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-robot2" aria-label="AMR 02 영상 및 상태" transform="translate(184 166)">
+              <g class="amr-camera-cone" id="cone-robot2" transform="rotate(75)" pointer-events="none" aria-hidden="true">
+                <path d="M0 0 L72.75 -42 A84 84 0 0 1 72.75 42 Z" fill="#16a34a" fill-opacity=".30" stroke="#16a34a" stroke-width="1.1"/>
+                <path d="M17 0 H32 M27 -4 L32 0 L27 4" fill="none" stroke="#16a34a" stroke-width="2"/>
+              </g>
+              <circle class="marker-body" r="15" fill="#16a34a" stroke="#ffffff" stroke-width="2" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">02</text>
+            </g>
+            <g class="marker" data-device="robot8" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-robot8" aria-label="AMR 08 영상 및 상태" transform="translate(462 184)">
+              <g class="amr-camera-cone" id="cone-robot8" transform="rotate(-48)" pointer-events="none" aria-hidden="true">
+                <path d="M0 0 L72.75 -42 A84 84 0 0 1 72.75 42 Z" fill="#0284c7" fill-opacity=".30" stroke="#0284c7" stroke-width="1.1"/>
+                <path d="M17 0 H32 M27 -4 L32 0 L27 4" fill="none" stroke="#0284c7" stroke-width="2"/>
+              </g>
+              <circle class="marker-body" r="15" fill="#0284c7" stroke="#ffffff" stroke-width="2" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">08</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bottom Legend Bar -->
+        <div class="px-2.5 py-1 bg-[#eef2f7] border-t border-[#b8c4d4] flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600 shrink-0">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-600 rounded-xs"></span>CCTV 정상</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-red-600 rounded-xs"></span>경보/파괴</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-green-600 rounded-full"></span>AMR 02</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-600 rounded-full"></span>AMR 08</span>
+          </div>
+          <span class="text-slate-500">장비 마커에 마우스를 올리거나 클릭해 실시간 영상 확인</span>
+        </div>
+      </article>
+
+      <!-- COMPACT DOCKED VMS LIVE VIDEO STRIP (Keeps Map Dominant!) -->
+      <section id="pane-video" class="ws-pane shrink-0">
+        <div class="ws-pane-head">
+          <div class="flex items-center gap-2">
+            <i data-lucide="monitor-play" class="w-3.5 h-3.5 text-sky-700"></i>
+            <strong class="text-slate-800">VMS 실시간 영상 스트립</strong>
+            <span class="text-[10px] font-mono-tech text-slate-500">NVR-01 · REC ON</span>
+          </div>
+          <div class="flex items-center gap-1 text-[11px]">
+            <button type="button" data-filter="all" class="feed-filter px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-semibold">전체 (4)</button>
+            <button type="button" data-filter="cctv" class="feed-filter px-2 py-0.5 rounded-sm border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">CCTV (2)</button>
+            <button type="button" data-filter="amr" class="feed-filter px-2 py-0.5 rounded-sm border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">AMR (2)</button>
+          </div>
+        </div>
+        <div id="feeds" class="p-1.5 bg-[#c8d2df] grid grid-cols-2 md:grid-cols-4 gap-1.5"></div>
+      </section>
+    </section>
+
+    <!-- RIGHT COMMAND RAIL (3 cols): SOP ALARM + AMR TELEMETRY + AUDIT LOG -->
+    <aside class="lg:col-span-3 flex flex-col gap-1.5 min-h-0">
+
+      <!-- ACTIVE ALARM & SOP PROCEDURE -->
+      <section class="ws-pane shrink-0">
+        <div class="ws-pane-head">
+          <span class="font-semibold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="siren" class="w-3.5 h-3.5 text-red-600"></i>경보 대응 절차 (SOP)
+          </span>
+          <span id="sop-status-pill" class="text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-emerald-100 text-emerald-800 font-semibold">대기</span>
+        </div>
+        <div id="sop-body" class="p-2 space-y-1.5 text-[11px]">
+          <div id="sop-alarm-summary" class="p-2 rounded-sm bg-slate-50 border border-slate-200 text-slate-600">
+            활성 경보가 없습니다. 전 구역 정상 감시 중입니다.
+          </div>
+          <div id="sop-checklist" class="hidden space-y-1">
+            <label class="flex items-start gap-1.5 cursor-pointer p-1 rounded hover:bg-slate-50">
+              <input type="checkbox" class="sop-check mt-0.5 accent-sky-600" />
+              <span class="text-slate-700">1. 인접 CCTV·AMR 실시간 영상 확인</span>
+            </label>
+            <label class="flex items-start gap-1.5 cursor-pointer p-1 rounded hover:bg-slate-50">
+              <input type="checkbox" class="sop-check mt-0.5 accent-sky-600" />
+              <span class="text-slate-700">2. 출입통제(ACS) 봉쇄 및 AMR 투입</span>
+            </label>
+            <label class="flex items-start gap-1.5 cursor-pointer p-1 rounded hover:bg-slate-50">
+              <input type="checkbox" class="sop-check mt-0.5 accent-sky-600" />
+              <span class="text-slate-700">3. 공항 특수부대(S.W.A.T) 상황 전파</span>
+            </label>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button id="btn-ack-alarm" type="button" class="flex-1 py-1.5 px-2 rounded-sm bg-red-600 hover:bg-red-700 text-white font-semibold text-[11px] transition">경보 인지 (ACK)</button>
+              <button id="btn-dispatch-amr" type="button" class="py-1.5 px-2.5 rounded-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold text-[11px] transition">AMR 투입</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AMR UNIT STATUS BOARD (Compact 2-up cards) -->
+      <section class="ws-pane shrink-0">
+        <div class="ws-pane-head">
+          <span class="font-semibold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="bot" class="w-3.5 h-3.5 text-emerald-600"></i>투입 AMR 유닛 현황
+          </span>
+          <span class="text-[10px] font-mono-tech text-slate-500">ROS 2</span>
+        </div>
+        <div id="amr-board" class="p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5"></div>
+      </section>
+
+      <!-- REAL-TIME SECURITY AUDIT EVENT LOG -->
+      <section aria-labelledby="events-title" class="ws-pane flex-1 min-h-[180px]">
+        <div class="ws-pane-head">
+          <h2 id="events-title" class="font-semibold text-slate-800 m-0 flex items-center gap-1.5 text-xs">
+            <i data-lucide="list-checks" class="w-3.5 h-3.5 text-amber-600"></i>실시간 이벤트 로그
+          </h2>
+          <div class="flex items-center gap-1 text-[10px]">
+            <button type="button" id="log-filter-all" class="px-1.5 py-0.5 rounded-sm bg-sky-100 text-sky-800 font-semibold">전체</button>
+            <button type="button" id="log-filter-warn" class="px-1.5 py-0.5 rounded-sm text-slate-500 hover:bg-slate-200">경보만</button>
+            <span id="event-count-pill" class="font-mono-tech text-slate-500 ml-1">0</span>
+          </div>
+        </div>
+        <div class="overflow-y-auto flex-1">
+          <table class="events" aria-labelledby="events-title">
+            <thead>
+              <tr>
+                <th scope="col" class="w-[26%]">시각</th>
+                <th scope="col" class="w-[24%]">장비</th>
+                <th scope="col">내용</th>
+              </tr>
+            </thead>
+            <tbody id="events"></tbody>
+          </table>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- FLOATING MARKER POPUPS -->
+  <aside class="popup" id="popup-cctv1" aria-label="CCTV 01 상세" hidden></aside>
+  <aside class="popup" id="popup-cctv2" aria-label="CCTV 02 상세" hidden></aside>
+  <aside class="popup" id="popup-robot2" aria-label="AMR 02 상세" hidden></aside>
+  <aside class="popup" id="popup-robot8" aria-label="AMR 08 상세" hidden></aside>
+
+  <script>
+    // =========================================================================
+    // CORE DATA & BRIDGE STATE (100% Compatible with Vanguard SWAT events)
+    // =========================================================================
+    const channels = { cctv1: 'CCTV 01', cctv2: 'CCTV 02', robot2: 'AMR 02', robot8: 'AMR 08' };
+    const channelMeta = {
+      cctv1: { ch: 'CH01', zone: '출국장 서측 입구', kind: 'cctv', img: 'site0.jpg' },
+      cctv2: { ch: 'CH02', zone: 'GATE 01 북측 복도', kind: 'cctv', img: 'site1.jpg' },
+      robot2: { ch: 'CH03', zone: '중앙 면세 홀 순찰', kind: 'amr', img: 'site0.jpg' },
+      robot8: { ch: 'CH04', zone: '동측 게이트 대기', kind: 'amr', img: 'site1.jpg' }
+    };
+    const states = ['순찰 중', '수색 중', '용의자 발견', '인질 발견', '폭탄 발견', '충전 중'];
+    const criticalTasks = new Set(['용의자 발견', '인질 발견', '폭탄 발견']);
+    const robots = { robot2: '02', robot8: '08' };
+
+    const deviceState = {
+      cctv1: { connected: true, alarm: false },
+      cctv2: { connected: true, alarm: false },
+      robot2: { connected: true, alarm: false },
+      robot8: { connected: true, alarm: false }
+    };
+
+    let selectedChannel = 'cctv1';
+    let logOnlyWarn = false;
+
+    const clock = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    });
+
+    function stamp(value) {
+      const date = new Date(value ?? Date.now());
+      return Number.isNaN(date.getTime()) ? '시각 미상' : clock.format(date);
+    }
+
+    function tickClock() {
+      const nowStr = clock.format(new Date());
+      document.getElementById('live-clock').textContent = nowStr;
+      document.querySelectorAll('.osd-clock').forEach(el => { el.textContent = nowStr; });
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    // Load local swat-map-preview.png automatically when hosted alongside project assets
+    const mapRealImg = document.getElementById('map-real-img');
+    const localMapSrc = mapRealImg.getAttribute('data-src');
+    if (localMapSrc && (location.protocol === 'http:' || location.protocol === 'https:' || location.protocol === 'file:')) {
+      mapRealImg.addEventListener('load', () => {
+        mapRealImg.style.display = '';
+        document.getElementById('fallback-floorplan').style.display = 'none';
+      });
+      mapRealImg.addEventListener('error', () => { mapRealImg.style.display = 'none'; });
+      mapRealImg.setAttribute('href', localMapSrc);
+    }
+
+    // =========================================================================
+    // KPI, TREE & MAP MARKER SYNC
+    // =========================================================================
+    function updateKpis() {
+      const cctvUp = (deviceState.cctv1.connected ? 1 : 0) + (deviceState.cctv2.connected ? 1 : 0);
+      const amrUp = (deviceState.robot2.connected ? 1 : 0) + (deviceState.robot8.connected ? 1 : 0);
+      const activeAlarmCount = Object.values(deviceState).filter(s => !s.connected || s.alarm).length;
+
+      const kpiCctv = document.getElementById('kpi-cctv');
+      const kpiAmr = document.getElementById('kpi-amr');
+      const kpiAlarms = document.getElementById('kpi-alarms');
+      kpiCctv.textContent = `${cctvUp}/2`;
+      kpiCctv.className = cctvUp === 2 ? 'text-emerald-400' : 'text-rose-400';
+      kpiAmr.textContent = `${amrUp}/2`;
+      kpiAmr.className = amrUp === 2 ? 'text-sky-400' : 'text-amber-400';
+      kpiAlarms.textContent = String(activeAlarmCount);
+      kpiAlarms.className = activeAlarmCount > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400';
+    }
+
+    function updateMapMarkerVisual(device) {
+      const marker = document.querySelector(`.marker[data-device="${device}"]`);
+      const ring = document.getElementById(`ring-${device}`);
+      const treeDot = document.getElementById(`tree-dot-${device}`);
+      const st = deviceState[device];
+      const isAlert = !st.connected || st.alarm;
+
+      if (ring) ring.classList.toggle('hidden', !isAlert);
+      if (treeDot) {
+        treeDot.className = `w-2 h-2 rounded-full ${isAlert ? 'bg-red-600 animate-pulse' : 'bg-emerald-500'}`;
+      }
+      if (!marker) return;
+      const body = marker.querySelector('.marker-body');
+
+      if (device.startsWith('cctv')) {
+        body.setAttribute('fill', isAlert ? '#dc2626' : '#0284c7');
+        const fov = document.getElementById(`fov-${device}`);
+        if (fov) {
+          fov.setAttribute('fill', isAlert ? 'rgba(220, 38, 38, 0.16)' : 'rgba(2, 132, 199, 0.14)');
+          fov.setAttribute('stroke', isAlert ? 'rgba(220, 38, 38, 0.6)' : 'rgba(2, 132, 199, 0.45)');
+          fov.setAttribute('stroke-dasharray', !st.connected ? '4 4' : 'none');
+        }
+      } else {
+        const baseColor = device === 'robot2' ? '#16a34a' : '#0284c7';
+        body.setAttribute('fill', !st.connected ? '#d97706' : st.alarm ? '#dc2626' : baseColor);
+      }
+    }
+
+    // =========================================================================
+    // EVENT AUDIT LOG TABLE
+    // =========================================================================
+    const recent = [];
+    function renderEventTable() {
+      const filtered = logOnlyWarn ? recent.filter(e => e.warning) : recent;
+      document.getElementById('event-count-pill').textContent = `${filtered.length}건`;
+      const rows = document.getElementById('events');
+      rows.replaceChildren();
+      for (const entry of filtered) {
+        const row = rows.insertRow();
+        row.classList.toggle('warning', entry.warning);
+
+        const cTime = row.insertCell();
+        cTime.className = 'font-mono-tech text-slate-500 whitespace-nowrap';
+        cTime.textContent = stamp(entry.timestamp);
+
+        const cDev = row.insertCell();
+        cDev.className = 'whitespace-nowrap';
+        const pillCls = entry.source.startsWith('cctv')
+          ? 'bg-sky-50 text-sky-800 border-sky-200'
+          : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        cDev.innerHTML = `<span class="px-1.5 py-0.5 rounded-sm border text-[10px] font-mono-tech font-semibold ${pillCls}">${channels[entry.source]}</span>`;
+
+        const cMsg = row.insertCell();
+        const link = document.createElement('button');
+        link.className = `event-link ${entry.warning ? 'text-red-700 font-semibold' : 'text-slate-800'}`;
+        link.textContent = entry.message;
+        link.setAttribute('aria-label', `${channels[entry.source]} · ${entry.message} · 지도와 영상 보기`);
+        cMsg.append(link);
+
+        row.onclick = () => focusDevice(entry.source);
+      }
+    }
+
+    function recordEvent(source, message, occurredAt, warning = false) {
+      const timestamp = new Date(occurredAt ?? Date.now()).getTime();
+      if (!Number.isFinite(timestamp)) return;
+      recent.unshift({ timestamp, source, message, warning });
+      recent.sort((a, b) => b.timestamp - a.timestamp);
+      recent.splice(15);
+      renderEventTable();
+    }
+
+    // =========================================================================
+    // VMS COMPACT VIDEO STRIP (4 Channels)
+    // =========================================================================
+    const feedsEl = document.getElementById('feeds');
+    Object.entries(channels).forEach(([id, name]) => {
+      const meta = channelMeta[id];
+      feedsEl.insertAdjacentHTML('beforeend', `
+        <article class="cam ${id === selectedChannel ? 'selected' : ''}" id="feed-${id}" data-kind="${meta.kind}" data-channel="${id}">
+          <div class="photo">
+            <div class="fallback-feed">
+              <div class="text-[10px] font-mono-tech text-sky-300 tracking-widest">${meta.ch} · ${name}</div>
+              <div class="text-[9px] text-slate-400">${meta.zone}</div>
+            </div>
+            <img src="${meta.img}" alt="${name} 현장 영상" onerror="this.classList.add('img-missing')" />
+            <div class="absolute top-1 left-1 z-10 flex items-center gap-1 bg-black/70 px-1.5 py-0.5 rounded-sm font-mono-tech text-[9px] text-white">
+              <span class="status-led w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+              <span class="text-sky-300 font-semibold">${name}</span>
+            </div>
+            <div class="absolute top-1 right-1 z-10 bg-black/70 px-1 py-0.5 rounded-sm font-mono-tech text-[9px] text-slate-200">
+              <span class="osd-clock">--:--:--</span>
+            </div>
+            <div class="lost-badge">
+              <span class="px-2 py-0.5 rounded-sm bg-red-600/95 border border-red-200 text-white font-mono-tech text-[10px] font-bold">NO SIGNAL</span>
+            </div>
+          </div>
+          <div class="px-1.5 py-1 bg-[#f8fafc] border-t border-slate-200 flex items-center justify-between text-[10px] font-mono-tech text-slate-600">
+            <b class="signal text-emerald-700 font-semibold">수신 대기</b>
+            <time class="text-slate-700">—</time>
+          </div>
+        </article>
+      `);
+    });
+
+    function selectVideoTile(id) {
+      selectedChannel = id;
+      document.querySelectorAll('#feeds .cam').forEach(el => {
+        el.classList.toggle('selected', el.dataset.channel === id);
+      });
+    }
+    document.querySelectorAll('#feeds .cam').forEach(tile => {
+      tile.addEventListener('click', () => {
+        selectVideoTile(tile.dataset.channel);
+        const marker = document.querySelector(`.marker[data-device="${tile.dataset.channel}"]`);
+        if (marker && !document.getElementById('pane-map').classList.contains('hidden')) {
+          openPreview(marker);
+        }
+      });
+    });
+
+    document.querySelectorAll('.feed-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        document.querySelectorAll('.feed-filter').forEach(b => {
+          const active = b.dataset.filter === filter;
+          b.className = active
+            ? 'feed-filter px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-semibold'
+            : 'feed-filter px-2 py-0.5 rounded-sm border border-slate-300 bg-white text-slate-600 hover:bg-slate-50';
+        });
+        document.querySelectorAll('#feeds .cam').forEach(card => {
+          const show = filter === 'all' || card.dataset.kind === filter;
+          card.classList.toggle('hidden', !show);
+        });
+      });
+    });
+
+    // =========================================================================
+    // AMR UNIT BOARD
+    // =========================================================================
+    const amrBoardEl = document.getElementById('amr-board');
+    for (const [robot, id] of Object.entries(robots)) {
+      const badgeCls = id === '02'
+        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+        : 'bg-sky-50 text-sky-800 border-sky-300';
+      amrBoardEl.insertAdjacentHTML('beforeend', `
+        <article class="bot bg-slate-50 hover:bg-sky-50/50 border border-slate-200 rounded-sm p-2 transition cursor-pointer" id="${robot}" data-focus-device="${robot}">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-sm border flex items-center justify-center font-mono-tech font-bold text-xs ${badgeCls}">${id}</span>
+              <div class="leading-tight">
+                <strong class="text-xs font-bold text-slate-800 block">AMR ${id}</strong>
+                <small class="text-[10px] font-mono-tech text-slate-500">/${robot}</small>
+              </div>
+            </div>
+            <span class="task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-300" role="status">미수신</span>
+          </div>
+          <div class="flex items-center justify-between text-[10px] font-mono-tech text-slate-500">
+            <span>갱신 <time class="text-slate-700">—</time></span>
+            <div class="charge flex items-center gap-1.5">
+              <span class="bat-val text-slate-800 font-semibold">—</span>
+              <div class="meter w-14 h-1.5 bg-slate-200 rounded-sm overflow-hidden">
+                <i class="block h-full bg-emerald-600 transition-all" style="width:0%"></i>
+              </div>
+            </div>
+          </div>
+        </article>
+      `);
+    }
+
+    // =========================================================================
+    // EVENT BRIDGE HANDLERS (swat:video, swat:amr, swat:cctv)
+    // =========================================================================
+    function renderVideo({ channel, connected, receivedAt, occurredAt }, logChange = true) {
+      if (!Object.hasOwn(channels, channel) || typeof connected !== 'boolean') return;
+      const feed = document.getElementById('feed-' + channel);
+      const nextSignal = connected ? '수신 중' : '수신 중단';
+      const previousSignal = feed.querySelector('.signal').textContent;
+
+      if (logChange && previousSignal !== nextSignal) {
+        const message = connected && previousSignal === '수신 대기' ? '영상 수신 시작' : connected ? '영상 수신 재개' : '영상 수신 중단';
+        recordEvent(channel, message, occurredAt ?? (connected ? receivedAt : undefined), !connected);
+      }
+
+      deviceState[channel].connected = connected;
+      if (connected) deviceState[channel].alarm = false;
+      updateKpis();
+      updateMapMarkerVisual(channel);
+
+      feed.classList.toggle('offline', !connected);
+      feed.querySelector('.photo').classList.toggle('lost', !connected);
+      const led = feed.querySelector('.status-led');
+      led.className = `status-led w-1.5 h-1.5 rounded-full ${connected ? 'bg-red-500 animate-pulse' : 'bg-slate-400'}`;
+
+      const sig = feed.querySelector('.signal');
+      sig.textContent = nextSignal;
+      sig.className = `signal font-semibold ${connected ? 'text-emerald-700' : 'text-red-700'}`;
+      if (connected) feed.querySelector('time').textContent = stamp(receivedAt);
+
+      if (panel && panel.id === 'popup-' + channel) buildPopupContent(channel);
+    }
+
+    window.addEventListener('swat:video', ({ detail }) => renderVideo(detail || {}));
+
+    window.addEventListener('swat:amr', ({ detail }) => {
+      if (!detail || !Object.hasOwn(robots, detail.robot)) return;
+      // Display-space heading: clockwise from the right edge of the map.
+      if (Number.isFinite(detail.cameraHeadingDeg)) {
+        document.getElementById('cone-' + detail.robot)
+          .setAttribute('transform', 'rotate(' + detail.cameraHeadingDeg + ')');
+      }
+      const card = document.getElementById(detail.robot);
+      const taskEl = card.querySelector('.task');
+      const treeSub = document.getElementById(`tree-sub-${detail.robot}`);
+
+      if (detail.connected === false) {
+        deviceState[detail.robot].connected = false;
+        if (!taskEl.textContent.startsWith('수신 중단')) taskEl.textContent = '수신 중단 · ' + taskEl.textContent;
+        taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-300';
+        if (treeSub) treeSub.textContent = '오프라인';
+        updateKpis();
+        updateMapMarkerVisual(detail.robot);
+        return;
+      }
+
+      deviceState[detail.robot].connected = true;
+
+      if (states.includes(detail.task)) {
+        const isCrit = criticalTasks.has(detail.task);
+        deviceState[detail.robot].alarm = isCrit;
+        if (taskEl.textContent !== detail.task) {
+          recordEvent(detail.robot, '작업 상태 · ' + detail.task, detail.updatedAt, isCrit);
+        }
+        taskEl.textContent = detail.task;
+        if (treeSub) treeSub.textContent = detail.task;
+        card.querySelector('time').textContent = stamp(detail.updatedAt);
+
+        if (isCrit) {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-red-100 text-red-800 border border-red-300';
+          card.classList.add('border-red-400', 'bg-red-50/40');
+          triggerSiteAlarm(detail.robot, detail.task, detail.updatedAt);
+        } else if (detail.task === '수색 중') {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-sky-100 text-sky-800 border border-sky-300';
+          card.classList.remove('border-red-400', 'bg-red-50/40');
+        } else if (detail.task === '충전 중') {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-300';
+          card.classList.remove('border-red-400', 'bg-red-50/40');
+        } else {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300';
+          card.classList.remove('border-red-400', 'bg-red-50/40');
+        }
+      }
+
+      const pct = detail.battery;
+      if (Number.isFinite(pct) && pct >= 0 && pct <= 100) {
+        const rounded = Math.round(pct);
+        card.querySelector('.bat-val').textContent = rounded + '%';
+        const bar = card.querySelector('.meter i');
+        bar.style.width = rounded + '%';
+        bar.className = `block h-full transition-all ${rounded > 40 ? 'bg-emerald-600' : rounded > 20 ? 'bg-amber-500' : 'bg-red-600'}`;
+      }
+
+      updateKpis();
+      updateMapMarkerVisual(detail.robot);
+      if (panel && panel.id === 'popup-' + detail.robot) buildPopupContent(detail.robot);
+    });
+
+    function triggerSiteAlarm(sourceKey, reason, occurredAt) {
+      const site = document.getElementById('site');
+      const statusBar = document.getElementById('status-bar');
+      const dot = document.getElementById('status-dot');
+      const causeText = [stamp(occurredAt), channels[sourceKey], reason].join(' · ');
+
+      if (!site.classList.contains('alarm')) {
+        document.getElementById('cause').textContent = causeText;
+      }
+      site.textContent = '테러 상황 발생';
+      site.classList.add('alarm');
+      site.className = 'alarm font-bold text-white shrink-0';
+      statusBar.classList.remove('is-safe');
+      statusBar.classList.add('is-alarm');
+      dot.className = 'w-2 h-2 rounded-full bg-red-300 animate-ping shrink-0';
+
+      const sopPill = document.getElementById('sop-status-pill');
+      sopPill.textContent = '긴급 대응';
+      sopPill.className = 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-red-100 text-red-800 font-bold';
+      const sopSummary = document.getElementById('sop-alarm-summary');
+      sopSummary.className = 'p-2 rounded-sm bg-red-50 border border-red-300 text-red-900 font-medium';
+      sopSummary.textContent = `[경보] ${causeText}`;
+      document.getElementById('sop-checklist').classList.remove('hidden');
+      const ackBtn = document.getElementById('btn-ack-alarm');
+      ackBtn.textContent = '경보 인지 (ACK)';
+      ackBtn.disabled = false;
+      ackBtn.className = 'flex-1 py-1.5 px-2 rounded-sm bg-red-600 hover:bg-red-700 text-white font-semibold text-[11px] transition';
+    }
+
+    function setSiteSafe() {
+      const site = document.getElementById('site');
+      const statusBar = document.getElementById('status-bar');
+      const dot = document.getElementById('status-dot');
+      site.textContent = '안전';
+      site.classList.remove('alarm');
+      site.className = 'font-bold text-emerald-300 shrink-0';
+      document.getElementById('cause').textContent = '';
+      statusBar.classList.remove('is-alarm');
+      statusBar.classList.add('is-safe');
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+
+      const sopPill = document.getElementById('sop-status-pill');
+      sopPill.textContent = '대기';
+      sopPill.className = 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-emerald-100 text-emerald-800 font-semibold';
+      const sopSummary = document.getElementById('sop-alarm-summary');
+      sopSummary.className = 'p-2 rounded-sm bg-slate-50 border border-slate-200 text-slate-600';
+      sopSummary.textContent = '활성 경보가 없습니다. 전 구역 정상 감시 중입니다.';
+      document.getElementById('sop-checklist').classList.add('hidden');
+      document.querySelectorAll('.sop-check').forEach(cb => { cb.checked = false; });
+    }
+
+    window.addEventListener('swat:cctv', ({ detail }) => {
+      if (!detail || !['cctv1', 'cctv2'].includes(detail.camera)) return;
+      if (!['dangerous_object_detected', 'camera_destroyed'].includes(detail.kind)) return;
+      const reason = detail.kind === 'camera_destroyed' ? 'CCTV 파괴' : '위험 물체 인식';
+      deviceState[detail.camera].alarm = true;
+      recordEvent(detail.camera, reason, detail.occurredAt, true);
+      triggerSiteAlarm(detail.camera, reason, detail.occurredAt);
+      if (detail.kind === 'camera_destroyed') {
+        renderVideo({ channel: detail.camera, connected: false }, false);
+      } else {
+        updateMapMarkerVisual(detail.camera);
+      }
+    });
+
+    // =========================================================================
+    // INTERACTIONS: FLOATING TREE, FOCUS, POPUPS, LAYOUT MODES, ACS, SOP
+    // =========================================================================
+    const floatingTree = document.getElementById('floating-tree');
+    document.getElementById('btn-toggle-tree').addEventListener('click', () => {
+      floatingTree.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-tree').addEventListener('click', () => {
+      floatingTree.classList.add('hidden');
+    });
+
+    let activeMarker = null, panel = null, closeTimer = null;
+
+    function closePreview() {
+      clearTimeout(closeTimer);
+      if (panel) panel.hidden = true;
+      if (activeMarker) activeMarker.setAttribute('aria-expanded', 'false');
+      activeMarker = panel = null;
+    }
+
+    function buildPopupContent(device) {
+      const target = document.getElementById('popup-' + device);
+      target.replaceChildren();
+      const feedClone = document.getElementById('feed-' + device).cloneNode(true);
+      feedClone.removeAttribute('id');
+      feedClone.classList.remove('hidden', 'selected');
+      feedClone.style.border = '0';
+      target.append(feedClone);
+      if (device.startsWith('robot')) {
+        const botClone = document.getElementById(device).cloneNode(true);
+        botClone.removeAttribute('id');
+        botClone.classList.remove('rounded-sm');
+        botClone.classList.add('border-0', 'border-t', 'border-slate-200');
+        target.append(botClone);
+      }
+    }
+
+    function openPreview(marker) {
+      closePreview();
+      activeMarker = marker;
+      const device = marker.dataset.device;
+      selectVideoTile(device);
+      panel = document.getElementById('popup-' + device);
+      marker.setAttribute('aria-expanded', 'true');
+      buildPopupContent(device);
+      panel.hidden = false;
+      positionPreview();
+    }
+
+    function positionPreview() {
+      if (!panel || !activeMarker) return;
+      const anchor = activeMarker.getBoundingClientRect();
+      const right = anchor.right + 10;
+      const left = right + panel.offsetWidth < window.innerWidth - 8
+        ? right
+        : Math.max(8, anchor.left - panel.offsetWidth - 10);
+      const top = Math.max(8, Math.min(anchor.top - 16, window.innerHeight - panel.offsetHeight - 8));
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+    }
+
+    function deferClose() {
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(closePreview, 240);
+    }
+
+    function focusDevice(device) {
+      selectVideoTile(device);
+      const marker = document.querySelector(`.marker[data-device="${device}"]`);
+      if (marker) {
+        marker.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        marker.focus({ preventScroll: true });
+        openPreview(marker);
+      }
+    }
+
+    for (const marker of document.querySelectorAll('.marker')) {
+      marker.onpointerenter = marker.onfocus = marker.onclick = () => openPreview(marker);
+      marker.onpointerleave = marker.onblur = deferClose;
+      marker.onkeydown = e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); openPreview(marker); } };
+    }
+    for (const preview of document.querySelectorAll('.popup')) {
+      preview.onpointerenter = () => clearTimeout(closeTimer);
+      preview.onpointerleave = deferClose;
+    }
+
+    document.querySelectorAll('[data-tree-device]').forEach(btn => {
+      btn.addEventListener('click', () => focusDevice(btn.dataset.treeDevice));
+    });
+    document.querySelectorAll('[data-focus-device]').forEach(card => {
+      card.addEventListener('click', () => focusDevice(card.dataset.focusDevice));
+    });
+
+    // ACS Door toggle buttons
+    document.querySelectorAll('.door-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const badge = btn.querySelector('.door-state');
+        const name = btn.querySelector('span').textContent;
+        const isLocked = badge.textContent === '봉쇄';
+        if (isLocked) {
+          badge.textContent = '개방';
+          badge.className = 'door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-sky-100 text-sky-700 font-semibold';
+          recordEvent('cctv1', `ACS · ${name} 원격 개방`, Date.now(), false);
+        } else {
+          badge.textContent = '봉쇄';
+          badge.className = 'door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-red-100 text-red-700 font-semibold';
+          recordEvent('cctv2', `ACS · ${name} 긴급 봉쇄`, Date.now(), true);
+        }
+      });
+    });
+
+    // SOP Acknowledge & Dispatch AMR
+    document.getElementById('btn-ack-alarm').addEventListener('click', e => {
+      const btn = e.currentTarget;
+      btn.textContent = '인지 완료 (ACK)';
+      btn.disabled = true;
+      btn.className = 'flex-1 py-1.5 px-2 rounded-sm bg-slate-200 text-slate-600 font-semibold text-[11px]';
+      const sopPill = document.getElementById('sop-status-pill');
+      sopPill.textContent = '대응 중';
+      sopPill.className = 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-amber-100 text-amber-800 font-bold';
+      recordEvent('cctv2', '근무자 OP-01 경보 인지(ACK)', Date.now(), false);
+    });
+
+    document.getElementById('btn-dispatch-amr').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:amr', {
+        detail: { robot: 'robot8', task: '수색 중', battery: 71, updatedAt: Date.now() }
+      }));
+    });
+
+    // Workstation Layout Switcher (Split / Map Only / Video 2x2)
+    const paneMap = document.getElementById('pane-map');
+    const paneVideo = document.getElementById('pane-video');
+    document.querySelectorAll('.layout-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.layout;
+        document.querySelectorAll('.layout-btn').forEach(b => {
+          const active = b.dataset.layout === mode;
+          b.className = active
+            ? 'layout-btn px-2 py-1 rounded-sm border border-sky-400 bg-sky-500/20 text-sky-200 font-semibold'
+            : 'layout-btn px-2 py-1 rounded-sm border border-slate-600 bg-slate-800/70 hover:bg-slate-700 text-slate-300';
+        });
+        paneMap.classList.toggle('hidden', mode === 'video');
+        paneVideo.classList.toggle('hidden', mode === 'map');
+        if (mode === 'video') {
+          paneVideo.classList.add('flex-1');
+          feedsEl.className = 'p-2 bg-[#c8d2df] grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 overflow-y-auto';
+        } else {
+          paneVideo.classList.remove('flex-1');
+          feedsEl.className = 'p-1.5 bg-[#c8d2df] grid grid-cols-2 md:grid-cols-4 gap-1.5';
+        }
+      });
+    });
+
+    // Log Filter Buttons
+    const btnLogAll = document.getElementById('log-filter-all');
+    const btnLogWarn = document.getElementById('log-filter-warn');
+    btnLogAll.addEventListener('click', () => {
+      logOnlyWarn = false;
+      btnLogAll.className = 'px-1.5 py-0.5 rounded-sm bg-sky-100 text-sky-800 font-semibold';
+      btnLogWarn.className = 'px-1.5 py-0.5 rounded-sm text-slate-500 hover:bg-slate-200';
+      renderEventTable();
+    });
+    btnLogWarn.addEventListener('click', () => {
+      logOnlyWarn = true;
+      btnLogWarn.className = 'px-1.5 py-0.5 rounded-sm bg-red-100 text-red-800 font-semibold';
+      btnLogAll.className = 'px-1.5 py-0.5 rounded-sm text-slate-500 hover:bg-slate-200';
+      renderEventTable();
+    });
+
+    // Map layer toggles & zoom
+    let showFov = true, showGrid = true, mapZoom = 1;
+    const svgEl = document.getElementById('site-map-svg');
+    document.getElementById('toggle-fov').addEventListener('click', e => {
+      showFov = !showFov;
+      document.getElementById('layer-fov').style.display = showFov ? '' : 'none';
+      e.currentTarget.className = showFov
+        ? 'px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium'
+        : 'px-2 py-0.5 rounded-sm border border-slate-300 bg-white text-slate-500 font-medium';
+    });
+    document.getElementById('toggle-grid').addEventListener('click', e => {
+      showGrid = !showGrid;
+      document.getElementById('map-viewport').classList.toggle('no-grid', !showGrid);
+      e.currentTarget.className = showGrid
+        ? 'px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium'
+        : 'px-2 py-0.5 rounded-sm border border-slate-300 bg-white text-slate-500 font-medium';
+    });
+    document.getElementById('map-zoom-in').addEventListener('click', () => {
+      mapZoom = Math.min(1.8, +(mapZoom + 0.2).toFixed(1));
+      svgEl.style.transform = `scale(${mapZoom})`;
+    });
+    document.getElementById('map-zoom-out').addEventListener('click', () => {
+      mapZoom = Math.max(0.8, +(mapZoom - 0.2).toFixed(1));
+      svgEl.style.transform = `scale(${mapZoom})`;
+    });
+    document.getElementById('map-zoom-reset').addEventListener('click', () => {
+      mapZoom = 1;
+      svgEl.style.transform = 'scale(1)';
+    });
+
+    // Simulator Dropdown
+    const simMenu = document.getElementById('sim-menu');
+    document.getElementById('btn-sim-menu').addEventListener('click', () => simMenu.classList.toggle('hidden'));
+    document.getElementById('sim-cctv-destroy').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:cctv', { detail: { camera: 'cctv2', kind: 'camera_destroyed', occurredAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-cctv-danger').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:cctv', { detail: { camera: 'cctv1', kind: 'dangerous_object_detected', occurredAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-amr-suspect').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot2', task: '용의자 발견', battery: 82, updatedAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-amr-search').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot8', task: '수색 중', battery: 71, updatedAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-reset-safe').addEventListener('click', () => {
+      setSiteSafe();
+      ['cctv1', 'cctv2', 'robot2', 'robot8'].forEach(ch => {
+        deviceState[ch].alarm = false;
+        renderVideo({ channel: ch, connected: true, receivedAt: Date.now() }, false);
+      });
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot2', task: '순찰 중', battery: 86, updatedAt: Date.now() } }));
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot8', task: '충전 중', battery: 72, updatedAt: Date.now() } }));
+      recordEvent('cctv1', '전 구역 보안 상황 정상 복구', Date.now(), false);
+      simMenu.classList.add('hidden');
+    });
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('.marker,.popup')) closePreview();
+      if (!e.target.closest('#btn-sim-menu,#sim-menu')) simMenu.classList.add('hidden');
+    });
+    window.addEventListener('resize', closePreview);
+    window.addEventListener('scroll', positionPreview);
+
+    // =========================================================================
+    // INITIAL STANDALONE SAMPLE TELEMETRY
+    // =========================================================================
+    lucide.createIcons();
+    for (const detail of [
+      { robot: 'robot2', task: '순찰 중', battery: 86, updatedAt: '2026-12-29T14:32:07+09:00' },
+      { robot: 'robot8', task: '충전 중', battery: 72, updatedAt: '2026-12-29T14:32:06+09:00' }
+    ]) {
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail }));
+    }
+    Object.keys(channels).forEach((channel, index) => {
+      renderVideo({ channel, connected: true, receivedAt: '2026-12-29T14:32:0' + index + '+09:00' });
+    });
+    setSiteSafe();
+    window.dispatchEvent(new CustomEvent('swat:cctv', {
+      detail: { camera: 'cctv2', kind: 'camera_destroyed', occurredAt: '2026-12-29T14:32:09+09:00' }
+    }));
+  </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # CCTV 1차 통합 Lab (VANGUARD)
 기준 main: e5a82ee523351a3c92e91c891dcc00b05517dff7 (GitHub 조회).
-이 패키지는 동의한 참여자와 모형 물체를 이용한 통제된 테스트 및 운영자 화면 검증용이다. 실제 인원의 위협 여부 확정과 로봇 이동·출동 명령은 구현하지 않는다. 실제 AMR 구동 노드를 함께 실행하지 않는다.
+이 패키지는 동의한 참여자와 모형 물체를 이용한 통제된 테스트 및 운영자 화면 검증용이다. 실제 인원의 위협 여부 확정과 로봇 이동·출동 명령은 구현하지 않는다. 도메인 99는 분리된 Lab 환경이고, 도메인 8은 두 AMR의 정지 도킹 사이클에 실제 웹캠 이벤트를 전달하는 환경이다.
 
 ## 범위와 설계
 - ament_python / rclpy, 단일 cam1. 원본 영상 640x480, 모델 추론 imgsz=640.
@@ -72,6 +72,12 @@ ros2 run detecting detecting_node --ros-args \
   -p map_yaml:="$R/webcam_ws/maps/SWAT_map/SWAT_map.yaml"
 ```
 실제 해상도/카메라 위치/렌즈/줌/미러가 V3 보정과 동일할 때만 confirm_geometry를 true로 지정. 해당 카메라 인덱스 확인(v4l2-ctl --list-devices). ROI 파일이 있을 경우 -p occlusion_roi:=/absolute/path.yaml 추가. GUI가 필요 없으면 -p show_gui:=false 추가. 카메라에서 최초 후보가 지정되면 SELECTED 표시와 로그를 확인한다. Q 종료 시 영상 소스만 종료하고 서버는 LOST 상태 및 종료 요청 처리 유지; Ctrl+C로 노드 종료. 새 상황은 종료 후 물체가 검출되지 않는 프레임을 거쳐 새 검출이 발생해야 시작한다. 미검증 후보를 실제 대응 또는 로봇의 주행 목표로 전달하지 않는다.
+
+### 실물 도킹 시험용 도메인 8
+
+웹캠 실행 터미널에서 `source /etc/turtlebot4_discovery/setup.bash`와 `source ~/rokey_ws/install/setup.bash`를 실행하고 `echo "$ROS_DOMAIN_ID"`가 8인지 확인한다. 위 실제 웹캠 실행 예시와 동일한 모델·보정·카메라 설정, `mode:=live`, `interface:=json`을 사용한다. 팀의 웹캠 가상환경을 사용할 때는 그 환경의 Python으로 설치된 detecting 노드를 실행한다. 도메인 8에서는 fake 입력이 거부되며 `allow_lab_network`는 필요하지 않다.
+
+Task Manager와 두 patrol이 준비되어 있으면 새 TRACKING 상황이 들어오는 시점에 두 로봇이 언도킹한다. 발행자는 이벤트 ID와 상태를 기존 스키마로 전달하고, 도메인 8의 지도 위치는 무효로 표시하며 경로는 빈 배열로 보낸다. 카메라 보정과 로컬 화면은 기존 설정을 사용한다. 도메인 99에서는 기존 Lab 메시지 형식을 유지한다.
 
 ### 3. JSON 통신 확인
 기본 모드 그대로 실행한다.

@@ -1,0 +1,41 @@
+digraph G {
+graph [bgcolor="white",pad=.30,nodesep=.36,ranksep=.40,compound=true,newrank=true,dpi=145,fontname="Noto Sans CJK KR Bold",fontsize=25,fontcolor="#193544",label="1차 통합   |   교대 순찰 · CCTV 상황 알림 · 재도킹\n",labelloc=t]
+node [shape=box,style="rounded,filled",fillcolor="white",color="#77909c",fontname="Noto Sans CJK KR",fontsize=13,margin=".17,.10"]
+edge [fontname="Noto Sans CJK KR",fontsize=11,color="#496471",fontcolor="#334f60",arrowsize=.70]
+subgraph cluster_patrol {
+label="AMR 임무 서버   |   평상시 5분 교대";fontsize=18;color="#78a49b";style=rounded
+p [label="mission_manager · 초기화\n두 로봇의 상태 수신 및 첫 순찰 담당 선택"]
+s [label="Create 3 → mission_manager\n/{robot}/dock_status\nirobot_create_msgs/msg/DockStatus · is_docked"]
+u [label="담당 AMR 언도킹 요청\nmission_manager → Create 3\n/{robot}/undock · irobot_create_msgs/action/Undock"]
+w [label="언도킹 성공 → 순찰 경유지 전달\nmission_manager → Nav2 waypoint_follower\n/{robot}/follow_waypoints · nav2_msgs/action/FollowWaypoints"]
+t [label="Nav2 목표 수락 → 5분 계시\n한 대만 순찰 · 다른 한 대는 도킹 대기",fillcolor="#e4f2ed"]
+h [label="5분 경과 · 교대 요청\n현재 순찰 목표 취소 확인 → 복귀·도킹\n도킹 확인 후 다음 담당으로 전환"]
+s -> p -> u -> w -> t -> h
+h -> u [label=" 다음 AMR ",constraint=false]
+}
+subgraph cluster_cam {
+label="웹캠 · 관제   |   순찰과 동시에 감시";fontsize=18;color="#6a9ec2";style=rounded
+c [label="웹캠 → Detection\n새 CCTV 프레임 판정"]
+q [shape=diamond,label="대상 인식?",fillcolor="#eaf5fb"]
+n [label="다음 프레임 대기\n진행 중인 순찰·교대 시간 유지"]
+a [label="Detection → 관제 Detection Subscriber\n/detecting/threat_tracks\ndetecting_interfaces/msg/ThreatTrackArray"]
+v [shape=diamond,label="이미 처리 중인\n상황인가?",fillcolor="#eaf5fb"]
+f [label="관제 → AMR mission_manager\n신규 상황 알림 · 상황 ID / 담당 AMR ID\n전송 방식·메시지 타입은 팀 합의"]
+c -> q; q -> n [label="미인식"]; n -> c [constraint=false]; q -> a [label="인식"]; a -> v; v -> c [label="예 · 중복",constraint=false]; v -> f [label="아니오"]
+}
+subgraph cluster_response {
+label="AMR · 관제   |   상황 처리";fontsize=18;color="#c39764";style=rounded
+r [label="mission_manager · 상황 처리 시작\n교대 요청 보류 · 담당 AMR 상태 확인"]
+k [shape=diamond,label="담당 AMR 상태?",fillcolor="#fff0d9"]
+d [label="도킹 중 → Create 3 언도킹\nUndock 결과 SUCCEEDED부터 계시"]
+m [label="순찰 중 → 언도킹 상태 유지\n최초 상황 신호 수신부터 계시"]
+b [label="30초 경과 → 상황 종료 판단",fillcolor="#fff0d9"]
+g [label="mission_manager → Nav2 / Create 3\n활성 순찰 목표 취소 확인 → 도크 접근 → 도킹\n/{robot}/dock · irobot_create_msgs/action/Dock"]
+e [label="Dock 성공 + dock_status.is_docked 확인\nAMR 서버 → 관제에 도킹 결과 보고"]
+x [label="관제 Task → Detection · 상황 종료 요청\n/detecting/end_situation · 요청 situation_id\n응답 success / message · 서비스 타입명 확인 필요"]
+z [label="도킹·종료 응답 확인\n다음 순찰 담당 선택으로 복귀",fillcolor="#e4f2ed"]
+r -> k; k -> d [label="도킹"]; k -> m [label="순찰"]; d -> b; m -> b; b -> g -> e; b -> x; x -> z; e -> z
+}
+{rank=same;s;c}
+f -> r [label=" 신규 상황 1건 "]
+}

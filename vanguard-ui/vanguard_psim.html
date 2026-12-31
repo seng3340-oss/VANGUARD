@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VANGUARD PSIM · 공항 통합보안관제 시스템</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --chrome-bg: #cfd7e3;
+      --header-bg: #1c2738;
+      --pane-bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border-strong: #b8c4d4;
+      --border-soft: #d9e1ec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--chrome-bg);
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      overflow-x: hidden;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    /* Control Room Workstation Pane */
+    .ws-pane {
+      background: var(--card-bg);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .ws-pane-head {
+      background: linear-gradient(180deg, #f1f5f9 0%, #e4ebf3 100%);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Global Alert Pill in Dark Steel Header */
+    @keyframes alarm-pulse-bar {
+      0%, 100% { background-color: #991b1b; border-color: #f87171; }
+      50% { background-color: #b91c1c; border-color: #fca5a5; }
+    }
+    .status-bar.is-alarm {
+      animation: alarm-pulse-bar 1.35s ease-in-out infinite;
+    }
+    .status-bar.is-safe {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+
+    /* Architectural CAD Map Canvas (Bright Steel-Blueprint) */
+    .map-grid-bg {
+      background-color: #d6dfe9;
+      background-image:
+        linear-gradient(rgba(30, 41, 59, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 41, 59, 0.08) 1px, transparent 1px),
+        linear-gradient(rgba(30, 41, 59, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 41, 59, 0.035) 1px, transparent 1px);
+      background-size: 90px 90px, 90px 90px, 18px 18px, 18px 18px;
+    }
+    .map-grid-bg.no-grid { background-image: none; }
+
+    .marker { cursor: pointer; outline: none; }
+    .marker:hover .marker-body,
+    .marker:focus-visible .marker-body,
+    .marker[aria-expanded="true"] .marker-body {
+      stroke: #0f172a;
+      stroke-width: 2.6;
+      filter: drop-shadow(0 2px 7px rgba(2, 132, 199, 0.65));
+    }
+    @keyframes ring-ping {
+      0% { r: 14; opacity: 0.9; }
+      100% { r: 30; opacity: 0; }
+    }
+    .alarm-ring { animation: ring-ping 1.35s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+    /* VMS Camera Tile */
+    .cam {
+      border: 2px solid #94a3b8;
+      background: #131c2b;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+    .cam.selected {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 1px #0284c7;
+    }
+    .cam.offline { border-color: #dc2626; }
+    .photo {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #131c2b;
+      overflow: hidden;
+    }
+    .photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo img.img-missing { display: none; }
+    .photo .fallback-feed {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(51, 65, 85, 0.55), rgba(15, 23, 42, 0.94) 78%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px);
+    }
+    .photo.lost img,
+    .photo.lost .fallback-feed { opacity: 0.14; }
+    .photo.lost::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.07) 0px, rgba(255,255,255,0.07) 2px, transparent 2px, transparent 4px),
+        radial-gradient(rgba(255,255,255,0.16) 1px, transparent 0);
+      background-size: 100% 4px, 6px 6px;
+      animation: static-noise 0.25s steps(2) infinite;
+      pointer-events: none;
+    }
+    @keyframes static-noise {
+      0% { background-position: 0 0, 0 0; }
+      50% { background-position: 0 2px, 3px -2px; }
+      100% { background-position: 0 0, -2px 3px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .photo.lost::before, .alarm-ring, .status-bar.is-alarm { animation: none; }
+    }
+    .photo .lost-badge {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      align-items: center;
+      justify-content: center;
+    }
+    .photo.lost .lost-badge { display: flex; }
+
+    /* Popup Preview */
+    .popup {
+      position: fixed;
+      z-index: 50;
+      width: min(330px, calc(100vw - 24px));
+      max-height: 80vh;
+      overflow: auto;
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      border-radius: 4px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.32);
+    }
+
+    /* Dense PSIM Audit Table */
+    .events { width: 100%; border-collapse: collapse; }
+    .events th {
+      position: sticky;
+      top: 0;
+      background: #e6ecf4;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      padding: 5px 8px;
+      border-bottom: 1px solid #b8c4d4;
+      z-index: 1;
+    }
+    .events td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 11px;
+      vertical-align: middle;
+    }
+    .events tbody tr { cursor: pointer; }
+    .events tbody tr:hover { background: #f1f5f9; }
+    .events tbody tr.warning { background: #fef2f2; }
+    .events tbody tr.warning:hover { background: #fee2e2; }
+    .events tbody tr.warning td:first-child { border-left: 3px solid #dc2626; }
+    .events tbody tr:not(.warning) td:first-child { border-left: 3px solid #0284c7; }
+    .event-link {
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      padding: 0;
+    }
+  #feeds:not(.all-channels) > [data-kind="amr"]{display:none}
+    #pane-video #feeds .photo{max-height:clamp(120px,20vh,215px)}
+    .photo img{position:relative}.detail-meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:8px 10px;font-size:12px}.detail-meta dt,#detail-empty{color:#475569}#detail-empty{padding:12px}
+    #detail-content[hidden]{display:none}#detail-feed .photo{max-height:20vh}#detail-feed .cam{cursor:default}
+    tr.current-event{background:#e0f2fe}.marker.event-device .marker-body{stroke:#234cb6;stroke-width:3}
+
+    body>header{min-height:54px;padding:8px 16px}.health-strip{display:flex;align-items:center;gap:24px;min-height:38px;padding:6px 16px;background:#26394c;border-bottom:2px solid #547c98;color:#c7d4df;font-size:12px;flex-wrap:wrap}.health-strip strong{color:#fff}.health-strip span{border-left:1px solid #506072;padding-left:18px;display:flex;align-items:center;gap:9px}.health-strip b{font:700 16px ui-monospace,monospace}.health-strip small{margin-left:auto;color:#bdcddd}
+    .ws-pane{border-color:#a8b7c5;border-radius:4px;overflow:hidden}.ws-pane-head{min-height:32px;background:#eaf0f5;border-color:#c0cbd5;padding:5px 10px}.ws-pane-head strong,.ws-pane-head h2{font-size:13px}.operation-rail{overflow-y:auto;scrollbar-gutter:stable}.operation-rail>.ws-pane{border-top:2px solid #66869e}
+    #pane-map{border-top:2px solid #38779b}.events td,.events th{padding:6px 8px}.events tr.current-event{box-shadow:inset 3px 0 #0284c7}.events tr.current-event td{background:#e4f2fb}.detail-meta{gap:5px 14px;padding:9px 11px}.detail-meta dd{font-weight:600}.health-strip b,.events time,.detail-meta dd,.signal{font-variant-numeric:tabular-nums}
+    .channel-id{background:#203347;color:#d4e6f7;padding:2px 5px;border-radius:2px}.cam .signal{display:inline-flex;align-items:center;gap:5px}.cam .signal:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.bot .meter{height:5px;width:70px}.bot .charge{gap:6px}
+    #detail-feed .cam{border-width:0}.operation-rail .ws-pane-head #detail-zone{font-weight:600;color:#29597b}.operation-rail .events .event-link{min-height:18px}.operation-rail .bot{border-left:3px solid #7994a8}#detail-empty{padding:18px 12px}
+    @media(min-width:1024px){main{grid-template-columns:minmax(0,2.45fr) minmax(320px,1fr)!important}main>section,main>.operation-rail{grid-column:auto!important}.operation-rail{padding-right:2px}}
+    @media(max-width:720px){.health-strip{gap:8px;padding:6px 10px}.health-strip span{padding-left:8px}.health-strip small{display:none}.operation-rail{overflow:visible}}
+    #map-viewport.map-grid-bg{background-color:#132636;background-image:radial-gradient(#365063 .8px,transparent 1px);background-size:12px 12px}#map-viewport.no-grid{background-image:none}#map-viewport.no-grid .floor-grid{display:none}#layer-fov path{stroke:#79cef1;stroke-opacity:.7}.amr-camera-cone path:first-child{fill-opacity:.48}.map-survey-off #scan-contour{display:none}#toggle-survey[aria-pressed=false]{background:white;color:#475569;border-color:#94a3b8}
+    .amr-camera-cone path:first-child{fill:#efc66e;fill-opacity:.88;stroke:#ffdf94}.amr-camera-cone path:nth-child(2){stroke:#885922}
+    </style>
+</head>
+<body class="min-h-screen lg:h-screen flex flex-col bg-[#cfd7e3] text-slate-900">
+
+  <!-- TOP CONTROL ROOM STEEL HEADER BAR -->
+  <header class="bg-[#1c2738] text-slate-100 border-b border-slate-700 px-3 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Left: System Identity + Layout Switcher -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="px-2 py-0.5 rounded-sm bg-sky-500 text-slate-950 font-mono-tech font-bold text-xs tracking-tighter">V/</span>
+        <div class="leading-tight">
+          <div class="text-xs font-bold tracking-wider text-white">VANGUARD PSIM <span class="text-sky-400 font-semibold">· S.W.A.T</span></div>
+          <div class="text-[10px] text-slate-400">공항 보안 관제 · 축소 시험장 · OP-01</div>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-slate-700 hidden md:block"></div>
+
+      <!-- Workstation Mode Tabs -->
+      <div class="hidden md:flex items-center gap-1 text-[11px] shrink-0">
+        <button type="button" data-layout="split" class="layout-btn px-2 py-1 rounded-sm border border-sky-400 bg-sky-500/20 text-sky-200 font-semibold">통합관제</button>
+        <button type="button" data-layout="map" class="layout-btn px-2 py-1 rounded-sm border border-slate-600 bg-slate-800/70 hover:bg-slate-700 text-slate-300">지도확대</button>
+        <button type="button" data-layout="video" class="layout-btn px-2 py-1 rounded-sm border border-slate-600 bg-slate-800/70 hover:bg-slate-700 text-slate-300">영상 2×2</button>
+      </div>
+    </div>
+
+    <!-- Center: Global Security Alert Banner -->
+    <div id="status-bar" class="status-bar is-safe flex items-center gap-2 px-3 py-1 rounded-sm border text-xs min-w-0">
+      <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+      <span class="text-[11px] text-slate-300 font-medium hidden sm:inline shrink-0">현장 상태</span>
+      <strong id="site" role="status" class="font-bold text-emerald-300 shrink-0">상태 수신 대기</strong>
+      <small id="cause" class="text-[11px] font-mono-tech text-red-100 truncate"></small>
+    </div>
+
+    <!-- Right: KPIs, Live KST Clock, Sim Menu -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="hidden sm:flex items-center gap-1.5 text-[11px] font-mono-tech bg-slate-900/80 border border-slate-700 rounded-sm px-2 py-1 text-slate-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="live-clock">--:--:--</span>
+        <span class="text-slate-400">KST</span>
+      </div>
+
+      <div class="relative">
+        <button id="btn-sim-menu" type="button" class="px-2 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-medium text-slate-100 flex items-center gap-1">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span class="hidden sm:inline">모의 테스트</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+        </button>
+        <div id="sim-menu" class="hidden absolute right-0 mt-1 w-52 bg-white border border-slate-300 rounded-sm shadow-xl p-1 text-xs text-slate-800 z-50 space-y-0.5">
+          <div class="px-2 py-1 text-[10px] font-mono-tech text-slate-500 border-b border-slate-100">PSIM 이벤트 시뮬레이터</div>
+          <button type="button" id="sim-cctv-destroy" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-red-50 text-red-700 flex items-center gap-2"><i data-lucide="video-off" class="w-3.5 h-3.5"></i>CCTV 02 파괴 경보</button>
+          <button type="button" id="sim-cctv-danger" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-amber-50 text-amber-800 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>CCTV 01 위험 물체 인식</button>
+          <button type="button" id="sim-amr-suspect" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-rose-50 text-rose-700 flex items-center gap-2"><i data-lucide="bot" class="w-3.5 h-3.5"></i>AMR 02 용의자 발견</button>
+          <button type="button" id="sim-amr-search" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-sky-50 text-sky-700 flex items-center gap-2"><i data-lucide="radar" class="w-3.5 h-3.5"></i>AMR 08 수색 투입</button>
+          <div class="h-px bg-slate-200 my-1"></div>
+          <button type="button" id="sim-reset-safe" class="w-full text-left px-2 py-1.5 rounded-sm hover:bg-emerald-50 text-emerald-700 flex items-center gap-2"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i>안전 상태 복구</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <section class="health-strip" aria-label="장비 수신 현황">
+    <strong>장비 수신 현황</strong>
+    <span>CCTV 연결 <b id="kpi-cctv">—</b></span>
+    <span>AMR 연결 <b id="kpi-amr">—</b></span>
+    <span>이상 장비 <b id="kpi-alarms">—</b></span>
+    <small>축소 시험장 · 모의 데이터</small>
+  </section>
+
+  <!-- MAP-CENTRIC WORKSPACE: LEFT/CENTER GIANT MAP STAGE (9 cols) + RIGHT INSPECTOR DOCK (3 cols) -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-1.5 p-1.5 min-h-0">
+
+    <!-- PRIMARY STAGE (9 cols): MAP-FIRST DOMINANT VIEWPORT + COLLAPSIBLE BOTTOM VMS STRIP -->
+    <section class="lg:col-span-9 flex flex-col gap-1.5 min-h-0">
+
+      <!-- GIANT 2D SECURITY CAD MAP (Centerpiece of Main Screen) -->
+      <article id="pane-map" class="ws-pane flex-[2.2] relative min-h-[380px]">
+        <div class="ws-pane-head">
+          <div class="flex items-center gap-2">
+            <button id="btn-toggle-tree" type="button" class="px-2 py-0.5 rounded-sm border border-slate-400 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold flex items-center gap-1" title="장비 트리·출입통제 열기/닫기">
+              <i data-lucide="folder-tree" class="w-3.5 h-3.5 text-sky-700"></i>
+              <span>장비 트리</span>
+            </button>
+            <strong class="text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="map" class="w-3.5 h-3.5 text-sky-700"></i>
+              현장 실측 도면
+            </strong>
+            <span class="text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-sky-100 border border-sky-300 text-sky-900">5cm/cell</span>
+          </div>
+          <div class="flex items-center gap-1 text-[11px]">
+            <button type="button" id="motion-play" class="px-2 py-0.5 rounded-sm border border-slate-400 bg-white">모의 이동 재생</button>
+            <button id="toggle-fov" type="button" class="px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium">CCTV 시야각</button>
+            <button type="button" id="toggle-survey" aria-pressed="true" class="px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium">실측 윤곽</button>
+            <button id="toggle-grid" type="button" class="px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium">격자</button>
+            <div class="flex items-center bg-white border border-slate-300 rounded-sm overflow-hidden ml-1">
+              <button id="map-zoom-in" type="button" title="확대" class="px-2 py-0.5 hover:bg-slate-100 text-slate-700 font-mono-tech">+</button>
+              <button id="map-zoom-out" type="button" title="축소" class="px-2 py-0.5 hover:bg-slate-100 text-slate-700 border-l border-slate-200 font-mono-tech">−</button>
+              <button id="map-zoom-reset" type="button" title="초기화" class="px-2 py-0.5 hover:bg-slate-100 text-slate-700 border-l border-slate-200 text-[10px] font-mono-tech">1:1</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Map Viewport with Floating Collapsible Device Tree Overlay -->
+        <div id="map-viewport" class="map-grid-bg relative flex-1 overflow-hidden flex items-center justify-center">
+
+          <!-- Floating Device Tree & ACS Drawer (collapsed by default so map is 100% center stage) -->
+          <aside id="floating-tree" class="hidden absolute top-2.5 left-2.5 bottom-9 z-20 w-56 bg-white/95 backdrop-blur border border-slate-400 rounded-sm shadow-xl flex flex-col overflow-hidden">
+            <div class="px-2.5 py-1.5 bg-slate-100 border-b border-slate-300 flex items-center justify-between text-[11px] font-semibold text-slate-800">
+              <span>장비 · 출입통제 (ACS)</span>
+              <button id="btn-close-tree" type="button" class="text-slate-500 hover:text-slate-800"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div class="p-2 space-y-2.5 overflow-y-auto flex-1 text-[11px]">
+              <div>
+                <div class="font-semibold text-slate-500 text-[10px] uppercase mb-1 px-1">고정 CCTV (2)</div>
+                <div id="tree-cctv" class="space-y-0.5">
+                  <button type="button" data-tree-device="cctv1" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-cctv1" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">CCTV 01</span></span>
+                    <span class="text-[10px] text-slate-500">방 2</span>
+                  </button>
+                  <button type="button" data-tree-device="cctv2" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-cctv2" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">CCTV 02</span></span>
+                    <span class="text-[10px] text-slate-500">복도</span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div class="font-semibold text-slate-500 text-[10px] uppercase mb-1 px-1">정찰 AMR (2)</div>
+                <div id="tree-amr" class="space-y-0.5">
+                  <button type="button" data-tree-device="robot2" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-robot2" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">AMR 02</span></span>
+                    <span id="tree-sub-robot2" class="text-[10px] font-mono-tech text-slate-500">순찰 중</span>
+                  </button>
+                  <button type="button" data-tree-device="robot8" class="w-full flex items-center justify-between px-2 py-1 rounded-sm hover:bg-sky-50 text-left">
+                    <span class="flex items-center gap-1.5"><span id="tree-dot-robot8" class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-800">AMR 08</span></span>
+                    <span id="tree-sub-robot8" class="text-[10px] font-mono-tech text-slate-500">충전 중</span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div class="font-semibold text-slate-500 text-[10px] uppercase mb-1 px-1">출입통제 ACS (3)</div>
+                <div id="acs-list" class="space-y-1">
+                  <button type="button" data-door="door1" class="door-btn w-full flex items-center justify-between px-2 py-1 rounded-sm border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left">
+                    <span class="text-slate-700">복도 출입문</span>
+                    <span class="door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-red-100 text-red-700 font-semibold">봉쇄</span>
+                  </button>
+                  <button type="button" data-door="door2" class="door-btn w-full flex items-center justify-between px-2 py-1 rounded-sm border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left">
+                    <span class="text-slate-700">방 2 출입구</span>
+                    <span class="door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-emerald-100 text-emerald-700 font-semibold">정상</span>
+                  </button>
+                  <button type="button" data-door="door3" class="door-btn w-full flex items-center justify-between px-2 py-1 rounded-sm border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left">
+                    <span class="text-slate-700">방 1 출입구</span>
+                    <span class="door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-sky-100 text-sky-700 font-semibold">개방</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <svg id="site-map-svg" class="w-full h-full max-h-full transition-transform duration-150" viewBox="-25 -24 620 460" role="group" aria-label="터틀봇 실측 기반 현장 평면도. 방 2, 방 1, 복도. 장비 위치와 시야각은 예시.">
+<defs>
+  <pattern id="survey-minor" patternUnits="userSpaceOnUse" width="10" height="10"><path d="M0 10 V0 H10" fill="none" stroke="#66a5b8" stroke-opacity=".22" stroke-width=".65"/></pattern>
+  <pattern id="survey-major" patternUnits="userSpaceOnUse" width="50" height="50"><rect width="50" height="50" fill="url(#survey-minor)"/><path d="M0 50 V0 H50" fill="none" stroke="#8ac1d0" stroke-opacity=".38"/><path d="M0 3 V0 H3" fill="none" stroke="#9bd7e4"/></pattern>
+  <pattern id="survey-hatch" patternUnits="userSpaceOnUse" width="5" height="5"><rect width="5" height="5" fill="#3e5769"/><path d="M-1 1 L1 -1 M0 5 L5 0 M4 6 L6 4" stroke="#9cb6c0" stroke-width=".8"/></pattern>
+  <clipPath id="floor-boundary"><path d="M7.5 17.5 H558.5 V332 H495 V376.5 H7.5 Z"/></clipPath>
+</defs>
+<g id="aligned-floorplan" pointer-events="none">
+  <rect x="-28" y="-26" width="628" height="464" fill="#132636"/>
+  <path d="M7.5 17.5 H558.5 V332 H495 V376.5 H7.5 Z" fill="#203c4d"/>
+  <g clip-path="url(#floor-boundary)"><rect x="0" y="0" width="150" height="390" fill="#274351"/><rect x="378" width="190" height="390" fill="#254052"/><rect class="floor-grid" width="570" height="390" fill="url(#survey-major)"/></g>
+  <defs><path id="sample-fan" d="M0 0 L72.75 -42 A84 84 0 0 1 72.75 42 Z"/></defs>
+  <g id="sample-ink" pointer-events="none" fill="#90c9af" opacity=".87">
+<g display="none"><use href="#sample-fan" transform="translate(184.00 166.00) rotate(94.00)"/><use href="#sample-fan" transform="translate(462.00 184.00) rotate(-106.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.07 166.13) rotate(93.80)"/><use href="#sample-fan" transform="translate(462.10 183.93) rotate(-105.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.13 166.27) rotate(93.60)"/><use href="#sample-fan" transform="translate(462.20 183.87) rotate(-105.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.20 166.40) rotate(93.40)"/><use href="#sample-fan" transform="translate(462.30 183.80) rotate(-105.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.27 166.53) rotate(93.20)"/><use href="#sample-fan" transform="translate(462.40 183.73) rotate(-104.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.33 166.67) rotate(93.00)"/><use href="#sample-fan" transform="translate(462.50 183.67) rotate(-104.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.40 166.80) rotate(92.80)"/><use href="#sample-fan" transform="translate(462.60 183.60) rotate(-104.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.47 166.93) rotate(92.60)"/><use href="#sample-fan" transform="translate(462.70 183.53) rotate(-103.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.53 167.07) rotate(92.40)"/><use href="#sample-fan" transform="translate(462.80 183.47) rotate(-103.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.60 167.20) rotate(92.20)"/><use href="#sample-fan" transform="translate(462.90 183.40) rotate(-103.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.67 167.33) rotate(92.00)"/><use href="#sample-fan" transform="translate(463.00 183.33) rotate(-102.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.73 167.47) rotate(91.80)"/><use href="#sample-fan" transform="translate(463.10 183.27) rotate(-102.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.80 167.60) rotate(91.60)"/><use href="#sample-fan" transform="translate(463.20 183.20) rotate(-102.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.87 167.73) rotate(91.40)"/><use href="#sample-fan" transform="translate(463.30 183.13) rotate(-101.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(184.93 167.87) rotate(91.20)"/><use href="#sample-fan" transform="translate(463.40 183.07) rotate(-101.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.00 168.00) rotate(91.00)"/><use href="#sample-fan" transform="translate(463.50 183.00) rotate(-101.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.07 168.13) rotate(90.80)"/><use href="#sample-fan" transform="translate(463.60 182.93) rotate(-100.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.13 168.27) rotate(90.60)"/><use href="#sample-fan" transform="translate(463.70 182.87) rotate(-100.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.20 168.40) rotate(90.40)"/><use href="#sample-fan" transform="translate(463.80 182.80) rotate(-100.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.27 168.53) rotate(90.20)"/><use href="#sample-fan" transform="translate(463.90 182.73) rotate(-99.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.33 168.67) rotate(90.00)"/><use href="#sample-fan" transform="translate(464.00 182.67) rotate(-99.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.40 168.80) rotate(89.80)"/><use href="#sample-fan" transform="translate(464.10 182.60) rotate(-99.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.47 168.93) rotate(89.60)"/><use href="#sample-fan" transform="translate(464.20 182.53) rotate(-98.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.53 169.07) rotate(89.40)"/><use href="#sample-fan" transform="translate(464.30 182.47) rotate(-98.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.60 169.20) rotate(89.20)"/><use href="#sample-fan" transform="translate(464.40 182.40) rotate(-98.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.67 169.33) rotate(89.00)"/><use href="#sample-fan" transform="translate(464.50 182.33) rotate(-97.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.73 169.47) rotate(88.80)"/><use href="#sample-fan" transform="translate(464.60 182.27) rotate(-97.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.80 169.60) rotate(88.60)"/><use href="#sample-fan" transform="translate(464.70 182.20) rotate(-97.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.87 169.73) rotate(88.40)"/><use href="#sample-fan" transform="translate(464.80 182.13) rotate(-96.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(185.93 169.87) rotate(88.20)"/><use href="#sample-fan" transform="translate(464.90 182.07) rotate(-96.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.00 170.00) rotate(88.00)"/><use href="#sample-fan" transform="translate(465.00 182.00) rotate(-96.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.07 170.17) rotate(87.80)"/><use href="#sample-fan" transform="translate(465.10 181.93) rotate(-95.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.13 170.33) rotate(87.60)"/><use href="#sample-fan" transform="translate(465.20 181.87) rotate(-95.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.20 170.50) rotate(87.40)"/><use href="#sample-fan" transform="translate(465.30 181.80) rotate(-95.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.27 170.67) rotate(87.20)"/><use href="#sample-fan" transform="translate(465.40 181.73) rotate(-94.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.33 170.83) rotate(87.00)"/><use href="#sample-fan" transform="translate(465.50 181.67) rotate(-94.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.40 171.00) rotate(86.80)"/><use href="#sample-fan" transform="translate(465.60 181.60) rotate(-94.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.47 171.17) rotate(86.60)"/><use href="#sample-fan" transform="translate(465.70 181.53) rotate(-93.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.53 171.33) rotate(86.40)"/><use href="#sample-fan" transform="translate(465.80 181.47) rotate(-93.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.60 171.50) rotate(86.20)"/><use href="#sample-fan" transform="translate(465.90 181.40) rotate(-93.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.67 171.67) rotate(86.00)"/><use href="#sample-fan" transform="translate(466.00 181.33) rotate(-92.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.73 171.83) rotate(85.80)"/><use href="#sample-fan" transform="translate(466.10 181.27) rotate(-92.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.80 172.00) rotate(85.60)"/><use href="#sample-fan" transform="translate(466.20 181.20) rotate(-92.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.87 172.17) rotate(85.40)"/><use href="#sample-fan" transform="translate(466.30 181.13) rotate(-91.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(186.93 172.33) rotate(85.20)"/><use href="#sample-fan" transform="translate(466.40 181.07) rotate(-91.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.00 172.50) rotate(85.00)"/><use href="#sample-fan" transform="translate(466.50 181.00) rotate(-91.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.07 172.67) rotate(84.80)"/><use href="#sample-fan" transform="translate(466.60 180.93) rotate(-90.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.13 172.83) rotate(84.60)"/><use href="#sample-fan" transform="translate(466.70 180.87) rotate(-90.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.20 173.00) rotate(84.40)"/><use href="#sample-fan" transform="translate(466.80 180.80) rotate(-90.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.27 173.17) rotate(84.20)"/><use href="#sample-fan" transform="translate(466.90 180.73) rotate(-89.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.33 173.33) rotate(84.00)"/><use href="#sample-fan" transform="translate(467.00 180.67) rotate(-89.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.40 173.50) rotate(83.80)"/><use href="#sample-fan" transform="translate(467.10 180.60) rotate(-89.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.47 173.67) rotate(83.60)"/><use href="#sample-fan" transform="translate(467.20 180.53) rotate(-88.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.53 173.83) rotate(83.40)"/><use href="#sample-fan" transform="translate(467.30 180.47) rotate(-88.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.60 174.00) rotate(83.20)"/><use href="#sample-fan" transform="translate(467.40 180.40) rotate(-88.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.67 174.17) rotate(83.00)"/><use href="#sample-fan" transform="translate(467.50 180.33) rotate(-87.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.73 174.33) rotate(82.80)"/><use href="#sample-fan" transform="translate(467.60 180.27) rotate(-87.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.80 174.50) rotate(82.60)"/><use href="#sample-fan" transform="translate(467.70 180.20) rotate(-87.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.87 174.67) rotate(82.40)"/><use href="#sample-fan" transform="translate(467.80 180.13) rotate(-86.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(187.93 174.83) rotate(82.20)"/><use href="#sample-fan" transform="translate(467.90 180.07) rotate(-86.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.00 175.00) rotate(82.00)"/><use href="#sample-fan" transform="translate(468.00 180.00) rotate(-86.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.07 175.13) rotate(81.80)"/><use href="#sample-fan" transform="translate(468.10 179.90) rotate(-85.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.13 175.27) rotate(81.60)"/><use href="#sample-fan" transform="translate(468.20 179.80) rotate(-85.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.20 175.40) rotate(81.40)"/><use href="#sample-fan" transform="translate(468.30 179.70) rotate(-85.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.27 175.53) rotate(81.20)"/><use href="#sample-fan" transform="translate(468.40 179.60) rotate(-84.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.33 175.67) rotate(81.00)"/><use href="#sample-fan" transform="translate(468.50 179.50) rotate(-84.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.40 175.80) rotate(80.80)"/><use href="#sample-fan" transform="translate(468.60 179.40) rotate(-84.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.47 175.93) rotate(80.60)"/><use href="#sample-fan" transform="translate(468.70 179.30) rotate(-83.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.53 176.07) rotate(80.40)"/><use href="#sample-fan" transform="translate(468.80 179.20) rotate(-83.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.60 176.20) rotate(80.20)"/><use href="#sample-fan" transform="translate(468.90 179.10) rotate(-83.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.67 176.33) rotate(80.00)"/><use href="#sample-fan" transform="translate(469.00 179.00) rotate(-82.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.73 176.47) rotate(79.80)"/><use href="#sample-fan" transform="translate(469.10 178.90) rotate(-82.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.80 176.60) rotate(79.60)"/><use href="#sample-fan" transform="translate(469.20 178.80) rotate(-82.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.87 176.73) rotate(79.40)"/><use href="#sample-fan" transform="translate(469.30 178.70) rotate(-81.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(188.93 176.87) rotate(79.20)"/><use href="#sample-fan" transform="translate(469.40 178.60) rotate(-81.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.00 177.00) rotate(79.00)"/><use href="#sample-fan" transform="translate(469.50 178.50) rotate(-81.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.07 177.13) rotate(78.80)"/><use href="#sample-fan" transform="translate(469.60 178.40) rotate(-80.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.13 177.27) rotate(78.60)"/><use href="#sample-fan" transform="translate(469.70 178.30) rotate(-80.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.20 177.40) rotate(78.40)"/><use href="#sample-fan" transform="translate(469.80 178.20) rotate(-80.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.27 177.53) rotate(78.20)"/><use href="#sample-fan" transform="translate(469.90 178.10) rotate(-79.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.33 177.67) rotate(78.00)"/><use href="#sample-fan" transform="translate(470.00 178.00) rotate(-79.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.40 177.80) rotate(77.80)"/><use href="#sample-fan" transform="translate(470.10 177.90) rotate(-79.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.47 177.93) rotate(77.60)"/><use href="#sample-fan" transform="translate(470.20 177.80) rotate(-78.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.53 178.07) rotate(77.40)"/><use href="#sample-fan" transform="translate(470.30 177.70) rotate(-78.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.60 178.20) rotate(77.20)"/><use href="#sample-fan" transform="translate(470.40 177.60) rotate(-78.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.67 178.33) rotate(77.00)"/><use href="#sample-fan" transform="translate(470.50 177.50) rotate(-77.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.73 178.47) rotate(76.80)"/><use href="#sample-fan" transform="translate(470.60 177.40) rotate(-77.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.80 178.60) rotate(76.60)"/><use href="#sample-fan" transform="translate(470.70 177.30) rotate(-77.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.87 178.73) rotate(76.40)"/><use href="#sample-fan" transform="translate(470.80 177.20) rotate(-76.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(189.93 178.87) rotate(76.20)"/><use href="#sample-fan" transform="translate(470.90 177.10) rotate(-76.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.00 179.00) rotate(76.00)"/><use href="#sample-fan" transform="translate(471.00 177.00) rotate(-76.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.07 179.13) rotate(75.80)"/><use href="#sample-fan" transform="translate(471.10 176.90) rotate(-75.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.13 179.27) rotate(75.60)"/><use href="#sample-fan" transform="translate(471.20 176.80) rotate(-75.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.20 179.40) rotate(75.40)"/><use href="#sample-fan" transform="translate(471.30 176.70) rotate(-75.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.27 179.53) rotate(75.20)"/><use href="#sample-fan" transform="translate(471.40 176.60) rotate(-74.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.33 179.67) rotate(75.00)"/><use href="#sample-fan" transform="translate(471.50 176.50) rotate(-74.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.40 179.80) rotate(74.80)"/><use href="#sample-fan" transform="translate(471.60 176.40) rotate(-74.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.47 179.93) rotate(74.60)"/><use href="#sample-fan" transform="translate(471.70 176.30) rotate(-73.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.53 180.07) rotate(74.40)"/><use href="#sample-fan" transform="translate(471.80 176.20) rotate(-73.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.60 180.20) rotate(74.20)"/><use href="#sample-fan" transform="translate(471.90 176.10) rotate(-73.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.67 180.33) rotate(74.00)"/><use href="#sample-fan" transform="translate(472.00 176.00) rotate(-72.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.73 180.47) rotate(73.80)"/><use href="#sample-fan" transform="translate(472.10 175.90) rotate(-72.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.80 180.60) rotate(73.60)"/><use href="#sample-fan" transform="translate(472.20 175.80) rotate(-72.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.87 180.73) rotate(73.40)"/><use href="#sample-fan" transform="translate(472.30 175.70) rotate(-71.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(190.93 180.87) rotate(73.20)"/><use href="#sample-fan" transform="translate(472.40 175.60) rotate(-71.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.00 181.00) rotate(73.00)"/><use href="#sample-fan" transform="translate(472.50 175.50) rotate(-71.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.07 181.13) rotate(72.80)"/><use href="#sample-fan" transform="translate(472.60 175.40) rotate(-70.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.13 181.27) rotate(72.60)"/><use href="#sample-fan" transform="translate(472.70 175.30) rotate(-70.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.20 181.40) rotate(72.40)"/><use href="#sample-fan" transform="translate(472.80 175.20) rotate(-70.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.27 181.53) rotate(72.20)"/><use href="#sample-fan" transform="translate(472.90 175.10) rotate(-69.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.33 181.67) rotate(72.00)"/><use href="#sample-fan" transform="translate(473.00 175.00) rotate(-69.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.40 181.80) rotate(71.80)"/><use href="#sample-fan" transform="translate(473.10 174.90) rotate(-69.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.47 181.93) rotate(71.60)"/><use href="#sample-fan" transform="translate(473.20 174.80) rotate(-68.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.53 182.07) rotate(71.40)"/><use href="#sample-fan" transform="translate(473.30 174.70) rotate(-68.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.60 182.20) rotate(71.20)"/><use href="#sample-fan" transform="translate(473.40 174.60) rotate(-68.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.67 182.33) rotate(71.00)"/><use href="#sample-fan" transform="translate(473.50 174.50) rotate(-67.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.73 182.47) rotate(70.80)"/><use href="#sample-fan" transform="translate(473.60 174.40) rotate(-67.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.80 182.60) rotate(70.60)"/><use href="#sample-fan" transform="translate(473.70 174.30) rotate(-67.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.87 182.73) rotate(70.40)"/><use href="#sample-fan" transform="translate(473.80 174.20) rotate(-66.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(191.93 182.87) rotate(70.20)"/><use href="#sample-fan" transform="translate(473.90 174.10) rotate(-66.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.00 183.00) rotate(70.00)"/><use href="#sample-fan" transform="translate(474.00 174.00) rotate(-66.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.07 183.13) rotate(69.80)"/><use href="#sample-fan" transform="translate(474.10 173.90) rotate(-65.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.13 183.27) rotate(69.60)"/><use href="#sample-fan" transform="translate(474.20 173.80) rotate(-65.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.20 183.40) rotate(69.40)"/><use href="#sample-fan" transform="translate(474.30 173.70) rotate(-65.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.27 183.53) rotate(69.20)"/><use href="#sample-fan" transform="translate(474.40 173.60) rotate(-64.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.33 183.67) rotate(69.00)"/><use href="#sample-fan" transform="translate(474.50 173.50) rotate(-64.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.40 183.80) rotate(68.80)"/><use href="#sample-fan" transform="translate(474.60 173.40) rotate(-64.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.47 183.93) rotate(68.60)"/><use href="#sample-fan" transform="translate(474.70 173.30) rotate(-63.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.53 184.07) rotate(68.40)"/><use href="#sample-fan" transform="translate(474.80 173.20) rotate(-63.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.60 184.20) rotate(68.20)"/><use href="#sample-fan" transform="translate(474.90 173.10) rotate(-63.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.67 184.33) rotate(68.00)"/><use href="#sample-fan" transform="translate(475.00 173.00) rotate(-62.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.73 184.47) rotate(67.80)"/><use href="#sample-fan" transform="translate(475.10 172.90) rotate(-62.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.80 184.60) rotate(67.60)"/><use href="#sample-fan" transform="translate(475.20 172.80) rotate(-62.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.87 184.73) rotate(67.40)"/><use href="#sample-fan" transform="translate(475.30 172.70) rotate(-61.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(192.93 184.87) rotate(67.20)"/><use href="#sample-fan" transform="translate(475.40 172.60) rotate(-61.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.00 185.00) rotate(67.00)"/><use href="#sample-fan" transform="translate(475.50 172.50) rotate(-61.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.07 185.13) rotate(66.80)"/><use href="#sample-fan" transform="translate(475.60 172.40) rotate(-60.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.13 185.27) rotate(66.60)"/><use href="#sample-fan" transform="translate(475.70 172.30) rotate(-60.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.20 185.40) rotate(66.40)"/><use href="#sample-fan" transform="translate(475.80 172.20) rotate(-60.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.27 185.53) rotate(66.20)"/><use href="#sample-fan" transform="translate(475.90 172.10) rotate(-59.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.33 185.67) rotate(66.00)"/><use href="#sample-fan" transform="translate(476.00 172.00) rotate(-59.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.40 185.80) rotate(65.80)"/><use href="#sample-fan" transform="translate(476.10 171.90) rotate(-59.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.47 185.93) rotate(65.60)"/><use href="#sample-fan" transform="translate(476.20 171.80) rotate(-58.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.53 186.07) rotate(65.40)"/><use href="#sample-fan" transform="translate(476.30 171.70) rotate(-58.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.60 186.20) rotate(65.20)"/><use href="#sample-fan" transform="translate(476.40 171.60) rotate(-58.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.67 186.33) rotate(65.00)"/><use href="#sample-fan" transform="translate(476.50 171.50) rotate(-57.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.73 186.47) rotate(64.80)"/><use href="#sample-fan" transform="translate(476.60 171.40) rotate(-57.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.80 186.60) rotate(64.60)"/><use href="#sample-fan" transform="translate(476.70 171.30) rotate(-57.00)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.87 186.73) rotate(64.40)"/><use href="#sample-fan" transform="translate(476.80 171.20) rotate(-56.67)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(193.93 186.87) rotate(64.20)"/><use href="#sample-fan" transform="translate(476.90 171.10) rotate(-56.33)"/></g>
+<g display="none"><use href="#sample-fan" transform="translate(194.00 187.00) rotate(64.00)"/><use href="#sample-fan" transform="translate(477.00 171.00) rotate(-56.00)"/></g>
+  </g>
+  <image id="scan-contour" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHIAAABOCAYAAAD8ZUKrAAACn0lEQVR4nO2dUY6EIBBEGbP/XsLjeCY/PJPH8RLeYL+YMAYVEOimqJdsdnSNzFJd0CKiMQSCjzHGLPuxSRS+TuO87Me2TuP8dKx7nP3s/vad++ocoWW2hKiQLeIGwDmQJIPjR0iNURrjHk0BWbsu1QupidKB8qbZp5CRxNbVW/FDm+6/N4WQZ2LM4RPd3XcVFOs0zhRSESnZu90/lPxiJD+u2K6gFBKAdRrnQVPKTtL5OpIZa7v8NK10Zjjagn6dxpmOBGGggOFobbWW/diY7ACwTuNMR0agra5+BgTsBp2pj2U/Nvtjt92/ucd+B821RZtGatxcSDUUx1qV8RQkvrFWjuw0yJXQHGsF4e9q8lIKKedh35yHrI6kKHJkT3ZanCiFAPtIECgkCLz8AIGOBIEjOwnctWJSmTuMkCFdRK5KznntnQsYIWviu8kgLSyUkFeP0tUoRxqoZEfaFZJACanRKbWAEpKOBMHnyFIulQ6ac/miyU6rTaGmeU62DqGy1hpcBZ/0vKevkLHR1aqbSiFdH0l9pPSXlkBDM3rH15E1xSlVKdoruyRQWWvPwCQ7PTb3LnQkCBQSBAoJAoUEgUKCQCED0Z4VU8gINItJIUGgkCAMxuhuMkgYdCQIFBIECgkChQShyG2snm/wSlHFkTYr9i3jTPJQ9MYyhasH+0gQKCQIRYQMfX9F7nJ7TrLoSCW4y3mmUDTZkZ5G3yJql/nsublLIWZ9AtckxYS8cyLFvSdkzdbzPpgJyj3hE1os2WHfmRdmrSDACdlr/zsYg/XPl1wzQHM9JT+xHErso9q+VzKEXI9qruQafNyNnioj1rml3/nx9vyf50PisO55s16bxkX7YqkdKNmFLMldE3v1EunW6ELIFjgHUeqQWyz/yvSRx/agk1QAAAAASUVORK5CYII=" x="0" y="0" width="570" height="390" opacity=".72" style="image-rendering:pixelated"/>
+  <path d="M7.5 17.5 H558.5 V332 H495 V376.5 H7.5 Z M98 112 H149.5 V376.5 M7.5 198.5 H65 M378 17.5 V247 M378 362 V376.5 M257 318 V376.5 M501.5 92.5 H558.5" transform="translate(0 2.4)" fill="none" stroke="#061822" stroke-width="5.5"/>
+  <path d="M7.5 17.5 H558.5 V332 H495 V376.5 H7.5 Z M98 112 H149.5 V376.5 M7.5 198.5 H65 M378 17.5 V247 M378 362 V376.5 M257 318 V376.5 M501.5 92.5 H558.5" fill="none" stroke="#bad1d9" stroke-linejoin="miter" stroke-width="4.3"/>
+  <path d="M7.5 17.5 H558.5 V332 H495 V376.5 H7.5 Z M98 112 H149.5 V376.5 M7.5 198.5 H65 M378 17.5 V247 M378 362 V376.5 M257 318 V376.5 M501.5 92.5 H558.5" fill="none" stroke="#52758a" stroke-width="1.3"/>
+  <path d="M253 152 H290.5 V211.5 H253 Z M378 150.5 H412 V189 H378 Z M109 292 H149.5 V332.5 H109 Z" transform="translate(1.4 2.4)" fill="#0a202c"/>
+  <path d="M253 152 H290.5 V211.5 H253 Z M378 150.5 H412 V189 H378 Z M109 292 H149.5 V332.5 H109 Z" fill="url(#survey-hatch)" stroke="#c0d7dd" stroke-width="1.5"/>
+  <g fill="#d5e7ee" font-size="11" font-family="sans-serif" text-anchor="middle" font-weight="600"><text x="78" y="245">방 2</text><text x="276" y="85">방 1</text><text x="469" y="231">복도</text></g>
+<path d="M0 6v-4" stroke="#759bae"/><text x="0" y="-3" fill="#b6cdd9" font-family="monospace" font-size="8" text-anchor="middle">0 m</text><path d="M100 6v-4" stroke="#759bae"/><text x="100" y="-3" fill="#b6cdd9" font-family="monospace" font-size="8" text-anchor="middle">1 m</text><path d="M200 6v-4" stroke="#759bae"/><text x="200" y="-3" fill="#b6cdd9" font-family="monospace" font-size="8" text-anchor="middle">2 m</text><path d="M300 6v-4" stroke="#759bae"/><text x="300" y="-3" fill="#b6cdd9" font-family="monospace" font-size="8" text-anchor="middle">3 m</text><path d="M400 6v-4" stroke="#759bae"/><text x="400" y="-3" fill="#b6cdd9" font-family="monospace" font-size="8" text-anchor="middle">4 m</text><path d="M500 6v-4" stroke="#759bae"/><text x="500" y="-3" fill="#b6cdd9" font-family="monospace" font-size="8" text-anchor="middle">5 m</text><text x="-3" y="100" fill="#adc8d4" font-family="monospace" font-size="8" text-anchor="end">1 m</text><text x="-3" y="200" fill="#adc8d4" font-family="monospace" font-size="8" text-anchor="end">2 m</text><text x="-3" y="300" fill="#adc8d4" font-family="monospace" font-size="8" text-anchor="end">3 m</text><g fill="#c1d7df" font-family="sans-serif" font-size="9"><text x="8" y="404">SWAT_map · 114 × 78 cells · 0.05 m/cell</text><text x="8" y="419">실측 윤곽 + 직각 정렬 평면도</text></g>
+<path d="M445 406v-5h50v5h50v-5" fill="none" stroke="#dceaf0" stroke-width="1.5"/><g fill="#dceaf0" font-family="monospace" font-size="8"><text x="443" y="418">0</text><text x="533" y="418">1 m</text></g></g>
+            <!-- CCTV FOV Cones -->
+            <g id="layer-fov">
+              <path id="fov-cctv1" d="M 62 34 L 180 78 A 125 125 0 0 1 92 155 Z" fill="rgba(2, 132, 199, 0.14)" stroke="rgba(2, 132, 199, 0.45)" stroke-width="1" />
+              <path id="fov-cctv2" d="M 467 54 L 352 108 A 125 125 0 0 0 432 176 Z" fill="rgba(2, 132, 199, 0.14)" stroke="rgba(2, 132, 199, 0.45)" stroke-width="1" />
+            </g>
+
+            <!-- AMR Patrol Paths -->
+            <g stroke-dasharray="5 4" fill="none" opacity="0.9">
+              <path d="M 184 166 L 222 105 L 330 92" stroke="#16a34a" stroke-width="2.2" />
+              <path d="M 462 184 L 462 282 L 385 282" stroke="#0284c7" stroke-width="2.2" />
+            </g>
+
+            <!-- Alarm Pulse Rings -->
+            <g id="alarm-rings">
+              <circle id="ring-cctv1" cx="62" cy="34" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+              <circle id="ring-cctv2" cx="467" cy="54" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+              <circle id="ring-robot2" cx="184" cy="166" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+              <circle id="ring-robot8" cx="462" cy="184" r="14" fill="none" stroke="#dc2626" stroke-width="2.2" class="alarm-ring hidden" />
+            </g>
+
+            <!-- Interactive Device Markers -->
+            <g class="marker" data-device="cctv1" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-cctv1" aria-label="CCTV 01 영상" transform="translate(62 34)">
+              <rect class="marker-body" x="-32" y="-11" width="64" height="22" rx="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.6" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">CCTV 01</text>
+            </g>
+            <g class="marker" data-device="cctv2" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-cctv2" aria-label="CCTV 02 영상" transform="translate(467 54)">
+              <rect class="marker-body" x="-32" y="-11" width="64" height="22" rx="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.6" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">CCTV 02</text>
+            </g>
+            <g class="marker" data-device="robot2" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-robot2" aria-label="AMR 02 영상 및 상태" transform="translate(184 166)">
+              <g class="amr-camera-cone" id="cone-robot2" transform="rotate(75)" pointer-events="none" aria-hidden="true">
+                <path d="M0 0 L72.75 -42 A84 84 0 0 1 72.75 42 Z" fill="#16a34a" fill-opacity=".30" stroke="#16a34a" stroke-width="1.1"/>
+                <path d="M17 0 H32 M27 -4 L32 0 L27 4" fill="none" stroke="#16a34a" stroke-width="2"/>
+              </g>
+              <circle class="marker-body" r="15" fill="#16a34a" stroke="#ffffff" stroke-width="2" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">02</text>
+            </g>
+            <g class="marker" data-device="robot8" tabindex="0" role="button" aria-expanded="false" aria-controls="popup-robot8" aria-label="AMR 08 영상 및 상태" transform="translate(462 184)">
+              <g class="amr-camera-cone" id="cone-robot8" transform="rotate(-48)" pointer-events="none" aria-hidden="true">
+                <path d="M0 0 L72.75 -42 A84 84 0 0 1 72.75 42 Z" fill="#0284c7" fill-opacity=".30" stroke="#0284c7" stroke-width="1.1"/>
+                <path d="M17 0 H32 M27 -4 L32 0 L27 4" fill="none" stroke="#0284c7" stroke-width="2"/>
+              </g>
+              <circle class="marker-body" r="15" fill="#0284c7" stroke="#ffffff" stroke-width="2" />
+              <text y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">08</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bottom Legend Bar -->
+        <div class="px-2.5 py-1 bg-[#eef2f7] border-t border-[#b8c4d4] flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600 shrink-0">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-600 rounded-xs"></span>CCTV 정상</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-red-600 rounded-xs"></span>경보/파괴</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-green-600 rounded-full"></span>AMR 02</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-sky-600 rounded-full"></span>AMR 08</span>
+          </div>
+          <span><b style="color:#966715">노랑</b> 현재 시야 · <b style="color:#337762">민트</b> 이전 시야 · 모의 장면</span>
+        </div>
+      </article>
+
+      <!-- COMPACT DOCKED VMS LIVE VIDEO STRIP (Keeps Map Dominant!) -->
+      <section id="pane-video" class="ws-pane shrink-0">
+        <div class="ws-pane-head">
+          <div class="flex items-center gap-2">
+            <i data-lucide="monitor-play" class="w-3.5 h-3.5 text-sky-700"></i>
+            <strong class="text-slate-800">현장 영상</strong>
+            <span class="text-[10px] font-mono-tech text-slate-500">시점별 현장 사진 · 모의 채널</span>
+          </div>
+        </div>
+        <div id="feeds" class="p-1.5 bg-[#c8d2df] grid grid-cols-2 gap-1.5"></div>
+      </section>
+    </section>
+
+    <!-- RIGHT COMMAND RAIL (3 cols): SOP ALARM + AMR TELEMETRY + AUDIT LOG -->
+    <aside class="operation-rail lg:col-span-3 flex flex-col gap-1.5 min-h-0">
+
+      <!-- REAL-TIME SECURITY AUDIT EVENT LOG -->
+      <section aria-labelledby="events-title" class="ws-pane shrink-0">
+        <div class="ws-pane-head">
+          <h2 id="events-title" class="font-semibold text-slate-800 m-0 flex items-center gap-1.5 text-xs">
+            <i data-lucide="list-checks" class="w-3.5 h-3.5 text-amber-600"></i>최근 이벤트
+          </h2>
+          <div class="flex items-center gap-1 text-[10px]">
+            <button type="button" id="log-filter-all" class="px-1.5 py-0.5 rounded-sm bg-sky-100 text-sky-800 font-semibold">전체</button>
+            <button type="button" id="log-filter-warn" class="px-1.5 py-0.5 rounded-sm text-slate-500 hover:bg-slate-200">경보만</button>
+            <span id="event-count-pill" class="font-mono-tech text-slate-500 ml-1">0</span>
+          </div>
+        </div>
+        <div class="overflow-y-auto flex-1">
+          <table class="events" aria-labelledby="events-title">
+            <thead>
+              <tr>
+                <th scope="col" class="w-[26%]">시각</th>
+                <th scope="col" class="w-[24%]">장비</th>
+                <th scope="col">내용</th>
+              </tr>
+            </thead>
+            <tbody id="events"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="ws-pane shrink-0" aria-labelledby="inspector-title">
+        <div class="ws-pane-head"><strong id="inspector-title">선택한 이벤트</strong><span id="detail-zone"></span></div>
+        <div id="detail-empty">위 목록에서 이벤트를 선택하세요.</div>
+        <div id="detail-content" hidden>
+          <div id="detail-feed"></div>
+          <dl class="detail-meta"><dt>장비</dt><dd id="detail-device"></dd><dt>발생 원인</dt><dd id="detail-reason"></dd><dt>발생 시각 (KST)</dt><dd id="detail-time"></dd></dl>
+        </div>
+      </section>
+      <!-- ACTIVE ALARM & SOP PROCEDURE -->
+      <section class="ws-pane shrink-0">
+        <div class="ws-pane-head">
+          <span class="font-semibold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="siren" class="w-3.5 h-3.5 text-red-600"></i>경보 대응 절차 (SOP)
+          </span>
+          <span id="sop-status-pill" class="text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-emerald-100 text-emerald-800 font-semibold">대기</span>
+        </div>
+        <div id="sop-body" class="p-2 space-y-1.5 text-[11px]">
+          <div id="sop-alarm-summary" class="p-2 rounded-sm bg-slate-50 border border-slate-200 text-slate-600">
+            활성 경보가 없습니다. 전 구역 정상 감시 중입니다.
+          </div>
+          <div id="sop-checklist" class="hidden space-y-1">
+            <label class="flex items-start gap-1.5 cursor-pointer p-1 rounded hover:bg-slate-50">
+              <input type="checkbox" class="sop-check mt-0.5 accent-sky-600" />
+              <span class="text-slate-700">1. 인접 CCTV·AMR 실시간 영상 확인</span>
+            </label>
+            <label class="flex items-start gap-1.5 cursor-pointer p-1 rounded hover:bg-slate-50">
+              <input type="checkbox" class="sop-check mt-0.5 accent-sky-600" />
+              <span class="text-slate-700">2. 출입통제(ACS) 봉쇄 및 AMR 투입</span>
+            </label>
+            <label class="flex items-start gap-1.5 cursor-pointer p-1 rounded hover:bg-slate-50">
+              <input type="checkbox" class="sop-check mt-0.5 accent-sky-600" />
+              <span class="text-slate-700">3. 공항 특수부대(S.W.A.T) 상황 전파</span>
+            </label>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button id="btn-ack-alarm" type="button" class="flex-1 py-1.5 px-2 rounded-sm bg-red-600 hover:bg-red-700 text-white font-semibold text-[11px] transition">경보 인지 (ACK)</button>
+              <button id="btn-dispatch-amr" type="button" class="py-1.5 px-2.5 rounded-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold text-[11px] transition">AMR 투입</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AMR UNIT STATUS BOARD (Compact 2-up cards) -->
+      <section class="ws-pane shrink-0">
+        <div class="ws-pane-head">
+          <span class="font-semibold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="bot" class="w-3.5 h-3.5 text-emerald-600"></i>AMR 상태
+          </span>
+          <span class="text-[10px] font-mono-tech text-slate-500">ROS 2</span>
+        </div>
+        <div id="amr-board" class="p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5"></div>
+      </section>
+
+    </aside>
+  </main>
+
+  <!-- FLOATING MARKER POPUPS -->
+  <aside class="popup" id="popup-cctv1" aria-label="CCTV 01 상세" hidden></aside>
+  <aside class="popup" id="popup-cctv2" aria-label="CCTV 02 상세" hidden></aside>
+  <aside class="popup" id="popup-robot2" aria-label="AMR 02 상세" hidden></aside>
+  <aside class="popup" id="popup-robot8" aria-label="AMR 08 상세" hidden></aside>
+
+  <script>
+    // =========================================================================
+    // CORE DATA & BRIDGE STATE (100% Compatible with Vanguard SWAT events)
+    // =========================================================================
+    const channels = { cctv1: 'CCTV 01', cctv2: 'CCTV 02', robot2: 'AMR 02', robot8: 'AMR 08' };
+    const channelMeta = {
+      cctv1: { ch: 'CH01', zone: '방 2', kind: 'cctv', img: 'site0.jpg' },
+      cctv2: { ch: 'CH02', zone: '복도', kind: 'cctv', img: 'site1.jpg' },
+      robot2: { ch: 'CH03', zone: '방 1', kind: 'amr', img: 'site0.jpg' },
+      robot8: { ch: 'CH04', zone: '복도', kind: 'amr', img: 'site1.jpg' }
+    };
+    const states = ['순찰 중', '수색 중', '용의자 발견', '인질 발견', '폭탄 발견', '충전 중'];
+    const criticalTasks = new Set(['용의자 발견', '인질 발견', '폭탄 발견']);
+    const robots = { robot2: '02', robot8: '08' };
+
+    const deviceState = {
+      cctv1: { connected: true, alarm: false },
+      cctv2: { connected: true, alarm: false },
+      robot2: { connected: true, alarm: false },
+      robot8: { connected: true, alarm: false }
+    };
+
+    let selectedChannel = 'cctv1';
+    let logOnlyWarn = false;
+
+    const clock = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    });
+
+    function stamp(value) {
+      const date = new Date(value ?? Date.now());
+      return Number.isNaN(date.getTime()) ? '시각 미상' : clock.format(date);
+    }
+
+    function tickClock() {
+      const nowStr = clock.format(new Date());
+      document.getElementById('live-clock').textContent = nowStr;
+
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    // =========================================================================
+    // KPI, TREE & MAP MARKER SYNC
+    // =========================================================================
+    function updateKpis() {
+      const cctvUp = (deviceState.cctv1.connected ? 1 : 0) + (deviceState.cctv2.connected ? 1 : 0);
+      const amrUp = (deviceState.robot2.connected ? 1 : 0) + (deviceState.robot8.connected ? 1 : 0);
+      const activeAlarmCount = Object.values(deviceState).filter(s => !s.connected || s.alarm).length;
+
+      const kpiCctv = document.getElementById('kpi-cctv');
+      const kpiAmr = document.getElementById('kpi-amr');
+      const kpiAlarms = document.getElementById('kpi-alarms');
+      kpiCctv.textContent = `${cctvUp}/2`;
+      kpiCctv.className = cctvUp === 2 ? 'text-emerald-400' : 'text-rose-400';
+      kpiAmr.textContent = `${amrUp}/2`;
+      kpiAmr.className = amrUp === 2 ? 'text-sky-400' : 'text-amber-400';
+      kpiAlarms.textContent = String(activeAlarmCount);
+      kpiAlarms.className = activeAlarmCount > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400';
+    }
+
+    function updateMapMarkerVisual(device) {
+      const marker = document.querySelector(`.marker[data-device="${device}"]`);
+      const ring = document.getElementById(`ring-${device}`);
+      const treeDot = document.getElementById(`tree-dot-${device}`);
+      const st = deviceState[device];
+      const isAlert = !st.connected || st.alarm;
+
+      if (ring) ring.classList.toggle('hidden', !isAlert);
+      if (treeDot) {
+        treeDot.className = `w-2 h-2 rounded-full ${isAlert ? 'bg-red-600 animate-pulse' : 'bg-emerald-500'}`;
+      }
+      if (!marker) return;
+      const body = marker.querySelector('.marker-body');
+
+      if (device.startsWith('cctv')) {
+        body.setAttribute('fill', isAlert ? '#dc2626' : '#0284c7');
+        const fov = document.getElementById(`fov-${device}`);
+        if (fov) {
+          fov.setAttribute('fill', isAlert ? 'rgba(220, 38, 38, 0.16)' : 'rgba(2, 132, 199, 0.14)');
+          fov.setAttribute('stroke', isAlert ? 'rgba(220, 38, 38, 0.6)' : 'rgba(2, 132, 199, 0.45)');
+          fov.setAttribute('stroke-dasharray', !st.connected ? '4 4' : 'none');
+        }
+      } else {
+        const baseColor = device === 'robot2' ? '#16a34a' : '#0284c7';
+        body.setAttribute('fill', !st.connected ? '#d97706' : st.alarm ? '#dc2626' : baseColor);
+      }
+    }
+
+    // =========================================================================
+    // EVENT AUDIT LOG TABLE
+    // =========================================================================
+    let selectedEvent = null;
+    function renderSelectedVideo() {
+      if (!selectedEvent) return;
+      const tile = document.getElementById('feed-'+selectedEvent.source).cloneNode(true);
+      tile.removeAttribute('id');
+      tile.classList.remove('selected','hidden');
+      document.getElementById('detail-feed').replaceChildren(tile);
+    }
+    function inspectEvent(entry) {
+      closePreview();
+      selectedEvent = entry;
+      document.getElementById('detail-empty').hidden = true;
+      document.getElementById('detail-content').hidden = false;
+      document.getElementById('detail-zone').textContent = channelMeta[entry.source].zone;
+      document.getElementById('detail-device').textContent = channels[entry.source];
+      document.getElementById('detail-reason').textContent = entry.message;
+      document.getElementById('detail-time').textContent = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(entry.timestamp) + ' ' + stamp(entry.timestamp);
+      document.querySelectorAll('.marker').forEach(marker => {
+        marker.classList.toggle('event-device',marker.dataset.device === entry.source);
+      });
+      selectVideoTile(entry.source);
+      renderSelectedVideo();
+      renderEventTable();
+    }
+    const recent = [];
+    function renderEventTable() {
+      const filtered = logOnlyWarn ? recent.filter(e => e.warning) : recent;
+      document.getElementById('event-count-pill').textContent = `${filtered.length}건`;
+      const rows = document.getElementById('events');
+      rows.replaceChildren();
+      for (const entry of filtered) {
+        const row = rows.insertRow();
+        row.classList.toggle('warning', entry.warning);
+
+        const cTime = row.insertCell();
+        cTime.className = 'font-mono-tech text-slate-500 whitespace-nowrap';
+        cTime.textContent = stamp(entry.timestamp);
+
+        const cDev = row.insertCell();
+        cDev.className = 'whitespace-nowrap';
+        const pillCls = entry.source.startsWith('cctv')
+          ? 'bg-sky-50 text-sky-800 border-sky-200'
+          : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        cDev.innerHTML = `<span class="px-1.5 py-0.5 rounded-sm border text-[10px] font-mono-tech font-semibold ${pillCls}">${channels[entry.source]}</span>`;
+
+        const cMsg = row.insertCell();
+        const link = document.createElement('button');
+        link.className = `event-link ${entry.warning ? 'text-red-700 font-semibold' : 'text-slate-800'}`;
+        link.textContent = entry.message;
+        link.setAttribute('aria-label', `${channels[entry.source]} · ${entry.message} · 지도와 영상 보기`);
+        cMsg.append(link);
+
+        row.classList.toggle('current-event',entry === selectedEvent);
+        row.onclick = () => inspectEvent(entry);
+      }
+    }
+
+    function recordEvent(source, message, occurredAt, warning = false) {
+      const timestamp = new Date(occurredAt ?? Date.now()).getTime();
+      if (!Number.isFinite(timestamp)) return;
+      recent.unshift({ timestamp, source, message, warning });
+      recent.sort((a, b) => b.timestamp - a.timestamp);
+      recent.splice(5);
+      renderEventTable();
+    }
+
+    // =========================================================================
+    // VMS COMPACT VIDEO STRIP (4 Channels)
+    // =========================================================================
+    const feedsEl = document.getElementById('feeds');
+    Object.entries(channels).forEach(([id, name]) => {
+      const meta = channelMeta[id];
+      feedsEl.insertAdjacentHTML('beforeend', `
+        <article class="cam ${id === selectedChannel ? 'selected' : ''}" id="feed-${id}" data-kind="${meta.kind}" data-channel="${id}">
+          <div class="photo">
+            <div class="fallback-feed">
+              <div class="text-[10px] font-mono-tech text-sky-300 tracking-widest">${meta.ch} · ${name}</div>
+              <div class="text-[9px] text-slate-400">${meta.zone}</div>
+            </div>
+            <img src="${meta.img}" alt="${name} 현장 영상" onerror="this.classList.add('img-missing')" />
+            <div class="absolute top-1 left-1 z-10 flex items-center gap-1 bg-black/70 px-1.5 py-0.5 rounded-sm font-mono-tech text-[9px] text-white">
+              <span class="channel-id">${meta.ch}</span><span class="status-led w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+              <span class="text-sky-300 font-semibold">${name} · ${meta.zone}</span>
+            </div>
+            <div class="absolute top-1 right-1 z-10 bg-black/70 px-1 py-0.5 rounded-sm font-mono-tech text-[9px] text-slate-200">
+              <span class="osd-clock">--:--:--</span>
+            </div>
+            <div class="lost-badge">
+              <span class="px-2 py-0.5 rounded-sm bg-red-600/95 border border-red-200 text-white font-mono-tech text-[10px] font-bold">NO SIGNAL</span>
+            </div>
+          </div>
+          <div class="px-1.5 py-1 bg-[#f8fafc] border-t border-slate-200 flex items-center justify-between text-[10px] font-mono-tech text-slate-600">
+            <b class="signal text-emerald-700 font-semibold">수신 대기</b>
+            <span>마지막 수신 <time class="text-slate-700">—</time></span>
+          </div>
+        </article>
+      `);
+    });
+
+    function selectVideoTile(id) {
+      selectedChannel = id;
+      document.querySelectorAll('#feeds .cam').forEach(el => {
+        el.classList.toggle('selected', el.dataset.channel === id);
+      });
+    }
+    document.querySelectorAll('#feeds .cam').forEach(tile => {
+      tile.addEventListener('click', () => {
+        selectVideoTile(tile.dataset.channel);
+        const marker = document.querySelector(`.marker[data-device="${tile.dataset.channel}"]`);
+        if (marker && !document.getElementById('pane-map').classList.contains('hidden')) {
+          openPreview(marker);
+        }
+      });
+    });
+
+    // =========================================================================
+    // AMR UNIT BOARD
+    // =========================================================================
+    const amrBoardEl = document.getElementById('amr-board');
+    for (const [robot, id] of Object.entries(robots)) {
+      const badgeCls = id === '02'
+        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+        : 'bg-sky-50 text-sky-800 border-sky-300';
+      amrBoardEl.insertAdjacentHTML('beforeend', `
+        <article class="bot bg-slate-50 hover:bg-sky-50/50 border border-slate-200 rounded-sm p-2 transition cursor-pointer" id="${robot}" data-focus-device="${robot}">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-sm border flex items-center justify-center font-mono-tech font-bold text-xs ${badgeCls}">${id}</span>
+              <div class="leading-tight">
+                <strong class="text-xs font-bold text-slate-800 block">AMR ${id}</strong>
+                <small class="text-[10px] font-mono-tech text-slate-500">/${robot}</small>
+              </div>
+            </div>
+            <span class="task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-300" role="status">미수신</span>
+          </div>
+          <div class="flex items-center justify-between text-[10px] font-mono-tech text-slate-500">
+            <span>갱신 <time class="text-slate-700">—</time></span>
+            <div class="charge flex items-center gap-1.5">
+              <span>배터리</span><span class="bat-val text-slate-800 font-semibold">—</span>
+              <div class="meter w-14 h-1.5 bg-slate-200 rounded-sm overflow-hidden">
+                <i class="block h-full bg-emerald-600 transition-all" style="width:0%"></i>
+              </div>
+            </div>
+          </div>
+        </article>
+      `);
+    }
+
+    // =========================================================================
+    // EVENT BRIDGE HANDLERS (swat:video, swat:amr, swat:cctv)
+    // =========================================================================
+    function renderVideo({ channel, connected, receivedAt, occurredAt }, logChange = true) {
+      if (!Object.hasOwn(channels, channel) || typeof connected !== 'boolean') return;
+      const feed = document.getElementById('feed-' + channel);
+      const nextSignal = connected ? '수신 중' : '수신 중단';
+      const previousSignal = feed.querySelector('.signal').textContent;
+
+      if (logChange && previousSignal !== nextSignal) {
+        const message = connected && previousSignal === '수신 대기' ? '영상 수신 시작' : connected ? '영상 수신 재개' : '영상 수신 중단';
+        recordEvent(channel, message, occurredAt ?? (connected ? receivedAt : undefined), !connected);
+      }
+
+      deviceState[channel].connected = connected;
+      if (connected) deviceState[channel].alarm = false;
+      updateKpis();
+      updateMapMarkerVisual(channel);
+
+      feed.classList.toggle('offline', !connected);
+      feed.querySelector('.photo').classList.toggle('lost', !connected);
+      const led = feed.querySelector('.status-led');
+      led.className = `status-led w-1.5 h-1.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-slate-400'}`;
+
+      const sig = feed.querySelector('.signal');
+      sig.textContent = nextSignal;
+      sig.className = `signal font-semibold ${connected ? 'text-emerald-700' : 'text-red-700'}`;
+      if (connected) {
+        const received = stamp(receivedAt);
+        feed.querySelector('time').textContent = received;
+        feed.querySelector('.osd-clock').textContent = received;
+      }
+
+      if (selectedEvent?.source === channel) renderSelectedVideo();
+      if (panel && panel.id === 'popup-' + channel) buildPopupContent(channel);
+    }
+
+    window.addEventListener('swat:video', ({ detail }) => renderVideo(detail || {}));
+
+    window.addEventListener('swat:amr', ({ detail }) => {
+      if (!detail || !Object.hasOwn(robots, detail.robot)) return;
+      // Display-space heading: clockwise from the right edge of the map.
+      if (Number.isFinite(detail.cameraHeadingDeg)) {
+        document.getElementById('cone-' + detail.robot)
+          .setAttribute('transform', 'rotate(' + detail.cameraHeadingDeg + ')');
+      }
+      const card = document.getElementById(detail.robot);
+      const taskEl = card.querySelector('.task');
+      const treeSub = document.getElementById(`tree-sub-${detail.robot}`);
+
+      if (detail.connected === false) {
+        deviceState[detail.robot].connected = false;
+        if (!taskEl.textContent.startsWith('수신 중단')) taskEl.textContent = '수신 중단 · ' + taskEl.textContent;
+        taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-300';
+        if (treeSub) treeSub.textContent = '오프라인';
+        updateKpis();
+        updateMapMarkerVisual(detail.robot);
+        return;
+      }
+
+      deviceState[detail.robot].connected = true;
+
+      if (states.includes(detail.task)) {
+        const isCrit = criticalTasks.has(detail.task);
+        deviceState[detail.robot].alarm = isCrit;
+        if (taskEl.textContent !== detail.task) {
+          recordEvent(detail.robot, '작업 상태 · ' + detail.task, detail.updatedAt, isCrit);
+        }
+        taskEl.textContent = detail.task;
+        if (treeSub) treeSub.textContent = detail.task;
+        card.querySelector('time').textContent = stamp(detail.updatedAt);
+
+        if (isCrit) {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-red-100 text-red-800 border border-red-300';
+          card.classList.add('border-red-400', 'bg-red-50/40');
+          triggerSiteAlarm(detail.robot, detail.task, detail.updatedAt);
+        } else if (detail.task === '수색 중') {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-sky-100 text-sky-800 border border-sky-300';
+          card.classList.remove('border-red-400', 'bg-red-50/40');
+        } else if (detail.task === '충전 중') {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-300';
+          card.classList.remove('border-red-400', 'bg-red-50/40');
+        } else {
+          taskEl.className = 'task px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300';
+          card.classList.remove('border-red-400', 'bg-red-50/40');
+        }
+      }
+
+      const pct = detail.battery;
+      if (Number.isFinite(pct) && pct >= 0 && pct <= 100) {
+        const rounded = Math.round(pct);
+        card.querySelector('.bat-val').textContent = rounded + '%';
+        const bar = card.querySelector('.meter i');
+        bar.style.width = rounded + '%';
+        bar.className = `block h-full transition-all ${rounded > 40 ? 'bg-emerald-600' : rounded > 20 ? 'bg-amber-500' : 'bg-red-600'}`;
+      }
+
+      updateKpis();
+      updateMapMarkerVisual(detail.robot);
+      if (panel && panel.id === 'popup-' + detail.robot) buildPopupContent(detail.robot);
+    });
+
+    function triggerSiteAlarm(sourceKey, reason, occurredAt) {
+      const site = document.getElementById('site');
+      const statusBar = document.getElementById('status-bar');
+      const dot = document.getElementById('status-dot');
+      const causeText = [stamp(occurredAt), channels[sourceKey], reason].join(' · ');
+
+      if (!site.classList.contains('alarm')) {
+        document.getElementById('cause').textContent = causeText;
+      }
+      site.textContent = '테러 상황 발생';
+      site.classList.add('alarm');
+      site.className = 'alarm font-bold text-white shrink-0';
+      statusBar.classList.remove('is-safe');
+      statusBar.classList.add('is-alarm');
+      dot.className = 'w-2 h-2 rounded-full bg-red-300 animate-ping shrink-0';
+
+      const sopPill = document.getElementById('sop-status-pill');
+      sopPill.textContent = '긴급 대응';
+      sopPill.className = 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-red-100 text-red-800 font-bold';
+      const sopSummary = document.getElementById('sop-alarm-summary');
+      sopSummary.className = 'p-2 rounded-sm bg-red-50 border border-red-300 text-red-900 font-medium';
+      sopSummary.textContent = `[경보] ${causeText}`;
+      document.getElementById('sop-checklist').classList.remove('hidden');
+      const ackBtn = document.getElementById('btn-ack-alarm');
+      ackBtn.textContent = '경보 인지 (ACK)';
+      ackBtn.disabled = false;
+      ackBtn.className = 'flex-1 py-1.5 px-2 rounded-sm bg-red-600 hover:bg-red-700 text-white font-semibold text-[11px] transition';
+    }
+
+    function setSiteSafe() {
+      const site = document.getElementById('site');
+      const statusBar = document.getElementById('status-bar');
+      const dot = document.getElementById('status-dot');
+      site.textContent = '안전';
+      site.classList.remove('alarm');
+      site.className = 'font-bold text-emerald-300 shrink-0';
+      document.getElementById('cause').textContent = '';
+      statusBar.classList.remove('is-alarm');
+      statusBar.classList.add('is-safe');
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+
+      const sopPill = document.getElementById('sop-status-pill');
+      sopPill.textContent = '대기';
+      sopPill.className = 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-emerald-100 text-emerald-800 font-semibold';
+      const sopSummary = document.getElementById('sop-alarm-summary');
+      sopSummary.className = 'p-2 rounded-sm bg-slate-50 border border-slate-200 text-slate-600';
+      sopSummary.textContent = '활성 경보가 없습니다. 전 구역 정상 감시 중입니다.';
+      document.getElementById('sop-checklist').classList.add('hidden');
+      document.querySelectorAll('.sop-check').forEach(cb => { cb.checked = false; });
+    }
+
+    window.addEventListener('swat:cctv', ({ detail }) => {
+      if (!detail || !['cctv1', 'cctv2'].includes(detail.camera)) return;
+      if (!['dangerous_object_detected', 'camera_destroyed'].includes(detail.kind)) return;
+      const reason = detail.kind === 'camera_destroyed' ? 'CCTV 파괴' : '위험 물체 인식';
+      deviceState[detail.camera].alarm = true;
+      recordEvent(detail.camera, reason, detail.occurredAt, true);
+      triggerSiteAlarm(detail.camera, reason, detail.occurredAt);
+      if (detail.kind === 'camera_destroyed') {
+        renderVideo({ channel: detail.camera, connected: false }, false);
+      } else {
+        updateMapMarkerVisual(detail.camera);
+      }
+    });
+
+    // =========================================================================
+    // INTERACTIONS: FLOATING TREE, FOCUS, POPUPS, LAYOUT MODES, ACS, SOP
+    // =========================================================================
+    const floatingTree = document.getElementById('floating-tree');
+    document.getElementById('btn-toggle-tree').addEventListener('click', () => {
+      floatingTree.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-tree').addEventListener('click', () => {
+      floatingTree.classList.add('hidden');
+    });
+
+    let activeMarker = null, panel = null, closeTimer = null;
+
+    function closePreview() {
+      clearTimeout(closeTimer);
+      if (panel) panel.hidden = true;
+      if (activeMarker) activeMarker.setAttribute('aria-expanded', 'false');
+      activeMarker = panel = null;
+    }
+
+    function buildPopupContent(device) {
+      const target = document.getElementById('popup-' + device);
+      target.replaceChildren();
+      const feedClone = document.getElementById('feed-' + device).cloneNode(true);
+      feedClone.removeAttribute('id');
+      feedClone.classList.remove('hidden', 'selected');
+      feedClone.style.border = '0';
+      target.append(feedClone);
+      if (device.startsWith('robot')) {
+        const botClone = document.getElementById(device).cloneNode(true);
+        botClone.removeAttribute('id');
+        botClone.classList.remove('rounded-sm');
+        botClone.classList.add('border-0', 'border-t', 'border-slate-200');
+        target.append(botClone);
+      }
+    }
+
+    function openPreview(marker) {
+      closePreview();
+      activeMarker = marker;
+      const device = marker.dataset.device;
+      selectVideoTile(device);
+      panel = document.getElementById('popup-' + device);
+      marker.setAttribute('aria-expanded', 'true');
+      buildPopupContent(device);
+      panel.hidden = false;
+      positionPreview();
+    }
+
+    function positionPreview() {
+      if (!panel || !activeMarker) return;
+      const anchor = activeMarker.getBoundingClientRect();
+      const right = anchor.right + 10;
+      const left = right + panel.offsetWidth < window.innerWidth - 8
+        ? right
+        : Math.max(8, anchor.left - panel.offsetWidth - 10);
+      const top = Math.max(8, Math.min(anchor.top - 16, window.innerHeight - panel.offsetHeight - 8));
+      panel.style.left = left + 'px';
+      panel.style.top = top + 'px';
+    }
+
+    function deferClose() {
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(closePreview, 240);
+    }
+
+    function focusDevice(device) {
+      selectVideoTile(device);
+      const marker = document.querySelector(`.marker[data-device="${device}"]`);
+      if (marker) {
+        marker.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        marker.focus({ preventScroll: true });
+        openPreview(marker);
+      }
+    }
+
+    for (const marker of document.querySelectorAll('.marker')) {
+      marker.onpointerenter = marker.onfocus = marker.onclick = () => openPreview(marker);
+      marker.onpointerleave = marker.onblur = deferClose;
+      marker.onkeydown = e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); openPreview(marker); } };
+    }
+    for (const preview of document.querySelectorAll('.popup')) {
+      preview.onpointerenter = () => clearTimeout(closeTimer);
+      preview.onpointerleave = deferClose;
+    }
+
+    document.querySelectorAll('[data-tree-device]').forEach(btn => {
+      btn.addEventListener('click', () => focusDevice(btn.dataset.treeDevice));
+    });
+    document.querySelectorAll('[data-focus-device]').forEach(card => {
+      card.addEventListener('click', () => focusDevice(card.dataset.focusDevice));
+    });
+
+    // ACS Door toggle buttons
+    document.querySelectorAll('.door-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const badge = btn.querySelector('.door-state');
+        const name = btn.querySelector('span').textContent;
+        const isLocked = badge.textContent === '봉쇄';
+        if (isLocked) {
+          badge.textContent = '개방';
+          badge.className = 'door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-sky-100 text-sky-700 font-semibold';
+          recordEvent('cctv1', `ACS · ${name} 원격 개방`, Date.now(), false);
+        } else {
+          badge.textContent = '봉쇄';
+          badge.className = 'door-state font-mono-tech text-[10px] px-1.5 py-0.2 rounded-sm bg-red-100 text-red-700 font-semibold';
+          recordEvent('cctv2', `ACS · ${name} 긴급 봉쇄`, Date.now(), true);
+        }
+      });
+    });
+
+    // SOP Acknowledge & Dispatch AMR
+    document.getElementById('btn-ack-alarm').addEventListener('click', e => {
+      const btn = e.currentTarget;
+      btn.textContent = '인지 완료 (ACK)';
+      btn.disabled = true;
+      btn.className = 'flex-1 py-1.5 px-2 rounded-sm bg-slate-200 text-slate-600 font-semibold text-[11px]';
+      const sopPill = document.getElementById('sop-status-pill');
+      sopPill.textContent = '대응 중';
+      sopPill.className = 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded-sm bg-amber-100 text-amber-800 font-bold';
+      recordEvent('cctv2', '근무자 OP-01 경보 인지(ACK)', Date.now(), false);
+    });
+
+    document.getElementById('btn-dispatch-amr').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:amr', {
+        detail: { robot: 'robot8', task: '수색 중', battery: 71, updatedAt: Date.now() }
+      }));
+    });
+
+    // Workstation Layout Switcher (Split / Map Only / Video 2x2)
+    const paneMap = document.getElementById('pane-map');
+    const paneVideo = document.getElementById('pane-video');
+    document.querySelectorAll('.layout-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.layout;
+        document.querySelectorAll('.layout-btn').forEach(b => {
+          const active = b.dataset.layout === mode;
+          b.className = active
+            ? 'layout-btn px-2 py-1 rounded-sm border border-sky-400 bg-sky-500/20 text-sky-200 font-semibold'
+            : 'layout-btn px-2 py-1 rounded-sm border border-slate-600 bg-slate-800/70 hover:bg-slate-700 text-slate-300';
+        });
+        paneMap.classList.toggle('hidden', mode === 'video');
+        paneVideo.classList.toggle('hidden', mode === 'map');
+        if (mode === 'video') {
+          paneVideo.classList.add('flex-1');
+          feedsEl.className = 'all-channels p-2 bg-[#c8d2df] grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 overflow-y-auto';
+        } else {
+          paneVideo.classList.remove('flex-1');
+          feedsEl.className = 'p-1.5 bg-[#c8d2df] grid grid-cols-2 gap-1.5';
+        }
+      });
+    });
+
+    // Log Filter Buttons
+    const btnLogAll = document.getElementById('log-filter-all');
+    const btnLogWarn = document.getElementById('log-filter-warn');
+    btnLogAll.addEventListener('click', () => {
+      logOnlyWarn = false;
+      btnLogAll.className = 'px-1.5 py-0.5 rounded-sm bg-sky-100 text-sky-800 font-semibold';
+      btnLogWarn.className = 'px-1.5 py-0.5 rounded-sm text-slate-500 hover:bg-slate-200';
+      renderEventTable();
+    });
+    btnLogWarn.addEventListener('click', () => {
+      logOnlyWarn = true;
+      btnLogWarn.className = 'px-1.5 py-0.5 rounded-sm bg-red-100 text-red-800 font-semibold';
+      btnLogAll.className = 'px-1.5 py-0.5 rounded-sm text-slate-500 hover:bg-slate-200';
+      renderEventTable();
+    });
+
+    // Map layer toggles & zoom
+    document.getElementById('toggle-survey').addEventListener('click', event => {
+      const hidden = document.getElementById('map-viewport').classList.toggle('map-survey-off');
+      event.currentTarget.setAttribute('aria-pressed', String(!hidden));
+    });
+    let showFov = true, showGrid = true, mapZoom = 1;
+    const svgEl = document.getElementById('site-map-svg');
+    document.getElementById('toggle-fov').addEventListener('click', e => {
+      showFov = !showFov;
+      document.getElementById('layer-fov').style.display = showFov ? '' : 'none';
+      e.currentTarget.className = showFov
+        ? 'px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium'
+        : 'px-2 py-0.5 rounded-sm border border-slate-300 bg-white text-slate-500 font-medium';
+    });
+    document.getElementById('toggle-grid').addEventListener('click', e => {
+      showGrid = !showGrid;
+      document.getElementById('map-viewport').classList.toggle('no-grid', !showGrid);
+      e.currentTarget.className = showGrid
+        ? 'px-2 py-0.5 rounded-sm border border-sky-500 bg-sky-50 text-sky-800 font-medium'
+        : 'px-2 py-0.5 rounded-sm border border-slate-300 bg-white text-slate-500 font-medium';
+    });
+    document.getElementById('map-zoom-in').addEventListener('click', () => {
+      mapZoom = Math.min(1.8, +(mapZoom + 0.2).toFixed(1));
+      svgEl.style.transform = `scale(${mapZoom})`;
+    });
+    document.getElementById('map-zoom-out').addEventListener('click', () => {
+      mapZoom = Math.max(0.8, +(mapZoom - 0.2).toFixed(1));
+      svgEl.style.transform = `scale(${mapZoom})`;
+    });
+    document.getElementById('map-zoom-reset').addEventListener('click', () => {
+      mapZoom = 1;
+      svgEl.style.transform = 'scale(1)';
+    });
+
+    // Simulator Dropdown
+    const simMenu = document.getElementById('sim-menu');
+    document.getElementById('btn-sim-menu').addEventListener('click', () => simMenu.classList.toggle('hidden'));
+    document.getElementById('sim-cctv-destroy').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:cctv', { detail: { camera: 'cctv2', kind: 'camera_destroyed', occurredAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-cctv-danger').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:cctv', { detail: { camera: 'cctv1', kind: 'dangerous_object_detected', occurredAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-amr-suspect').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot2', task: '용의자 발견', battery: 82, updatedAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-amr-search').addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot8', task: '수색 중', battery: 71, updatedAt: Date.now() } }));
+      simMenu.classList.add('hidden');
+    });
+    document.getElementById('sim-reset-safe').addEventListener('click', () => {
+      setSiteSafe();
+      ['cctv1', 'cctv2', 'robot2', 'robot8'].forEach(ch => {
+        deviceState[ch].alarm = false;
+        renderVideo({ channel: ch, connected: true, receivedAt: Date.now() }, false);
+      });
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot2', task: '순찰 중', battery: 86, updatedAt: Date.now() } }));
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail: { robot: 'robot8', task: '충전 중', battery: 72, updatedAt: Date.now() } }));
+      recordEvent('cctv1', '전 구역 보안 상황 정상 복구', Date.now(), false);
+      simMenu.classList.add('hidden');
+    });
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('.marker,.popup')) closePreview();
+      if (!e.target.closest('#btn-sim-menu,#sim-menu')) simMenu.classList.add('hidden');
+    });
+    window.addEventListener('resize', closePreview);
+    window.addEventListener('scroll', positionPreview);
+
+    // =========================================================================
+    // Fixed UI storyboard; it has no telemetry input or spatial history store.
+    const sampleFrames = [[[184, 166, 94], [462, 184, -106]], [[186, 170, 88], [465, 182, -96]], [[188, 175, 82], [468, 180, -86]], [[190, 179, 76], [471, 177, -76]], [[192, 183, 70], [474, 174, -66]], [[194, 187, 64], [477, 171, -56]]];
+    const play = document.getElementById('motion-play');
+    const movingMarkers = ['robot2','robot8'].map(id => ({
+      marker: document.querySelector('.marker[data-device="'+id+'"]'),
+      cone: document.getElementById('cone-'+id),
+      ring: document.getElementById('ring-'+id)
+    }));
+    const duration = 5000;
+    const ink = document.getElementById('sample-ink').children;
+    let visibleInk = 0;
+    let elapsed = 0;
+    let previousTime = null;
+    let animation = null;
+
+    function paintSample(time) {
+      const progress = time / duration * (sampleFrames.length - 1);
+      const segment = Math.min(Math.floor(progress), sampleFrames.length - 2);
+      const fraction = progress - segment;
+      movingMarkers.forEach(({marker, cone, ring}, i) => {
+        const from = sampleFrames[segment][i];
+        const to = sampleFrames[segment+1][i];
+        const [x,y,angle] = from.map((start,k) => start+(to[k]-start)*fraction);
+        marker.setAttribute('transform','translate('+x+' '+y+')');
+        cone.setAttribute('transform','rotate('+angle+')');
+        ring.setAttribute('cx',x);
+        ring.setAttribute('cy',y);
+      });
+      const count = time === 0 ? 0 : 1 + Math.floor(time / duration * (ink.length-1));
+      while (visibleInk < count) ink[visibleInk++].setAttribute('display','inline');
+      while (visibleInk > count) ink[--visibleInk].setAttribute('display','none');
+      if (panel) positionPreview();
+    }
+    function stopSample() {
+      cancelAnimationFrame(animation);
+      animation = null;
+      previousTime = null;
+      play.textContent = elapsed === duration ? '모의 이동 다시 보기' : '모의 이동 재생';
+    }
+    function advance(now) {
+      if (previousTime !== null) elapsed = Math.min(duration,elapsed+now-previousTime);
+      previousTime = now;
+      paintSample(elapsed);
+      if (elapsed === duration) stopSample();
+      else animation = requestAnimationFrame(advance);
+    }
+    function startSample() {
+      if (elapsed === duration) {
+        elapsed = 0;
+        paintSample(0);
+      }
+      play.textContent = '모의 이동 일시정지';
+      animation = requestAnimationFrame(advance);
+    }
+    play.onclick = () => animation === null ? startSample() : stopSample();
+    document.addEventListener('visibilitychange', () => { previousTime = null; });
+    paintSample(0);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) startSample();
+    // INITIAL STANDALONE SAMPLE TELEMETRY
+    // =========================================================================
+    window.lucide?.createIcons();
+    for (const detail of [
+      { robot: 'robot2', task: '순찰 중', battery: 86, updatedAt: '2026-12-29T14:32:07+09:00' },
+      { robot: 'robot8', task: '충전 중', battery: 72, updatedAt: '2026-12-29T14:32:06+09:00' }
+    ]) {
+      window.dispatchEvent(new CustomEvent('swat:amr', { detail }));
+    }
+    Object.keys(channels).forEach((channel, index) => {
+      renderVideo({ channel, connected: true, receivedAt: '2026-12-29T14:32:0' + index + '+09:00' });
+    });
+    setSiteSafe();
+    if (recent.length) inspectEvent(recent[0]);
+  </script>
+</body>
+</html>

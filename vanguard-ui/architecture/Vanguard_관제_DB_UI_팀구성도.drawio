@@ -1,0 +1,218 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram name="UI 시스템" id="ui">
+    <mxGraphModel pageWidth="1840" pageHeight="1080">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="S.W.A.T  |  관제 → MongoDB ↔ Vanguard UI" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=39;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="0" y="10" width="1840" height="70" />
+        </mxCell>
+        <mxCell id="sub" value="ROS 2 장비 구독     /     장비별 현재 상태와 사건 이력     /     화면 조회 및 표시" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=21;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="0" y="80" width="1840" height="43" />
+        </mxCell>
+        <mxCell id="ctl" value="" vertex="1" parent="1" style="rounded=1;fillColor=#e5effa;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="30" y="145" width="510" height="738" />
+        </mxCell>
+        <mxCell id="ctlhead" value="관제  |  ROS 2 수신 · 서버 연동" vertex="1" parent="ctl" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=28;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="0.0" y="13.0" width="510" height="61" />
+        </mxCell>
+        <mxCell id="db" value="" vertex="1" parent="1" style="rounded=1;fillColor=#dff1e9;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="654" y="145" width="540" height="738" />
+        </mxCell>
+        <mxCell id="dbhead" value="MongoDB  |  vanguard" vertex="1" parent="db" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=28;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="0.0" y="13.0" width="540" height="61" />
+        </mxCell>
+        <mxCell id="ui" value="" vertex="1" parent="1" style="rounded=1;fillColor=#e8edf9;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1330" y="145" width="480" height="738" />
+        </mxCell>
+        <mxCell id="uihead" value="관제 UI  |  Vanguard PSIM" vertex="1" parent="ui" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=28;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="0.0" y="13.0" width="480" height="61" />
+        </mxCell>
+        <mxCell id="cam" value="" vertex="1" parent="ctl" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="14.0" y="92.0" width="241" height="253" />
+        </mxCell>
+        <mxCell id="camt" value="cam_sub  |  구현" vertex="1" parent="cam" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=21;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="3.0" y="13.0" width="235" height="42" />
+        </mxCell>
+        <mxCell id="cams" value="cam1 · cam2 압축 영상&#10;/cam/detect 원본 수신&#10;&#10;탐지 시 두 영상 구독 중지&#10;마지막 탐지 후 기본 2초&#10;추가 수신이 없으면 재구독" vertex="1" parent="cam" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=16;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="69.0" width="231" height="168" />
+        </mxCell>
+        <mxCell id="amr" value="" vertex="1" parent="ctl" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="14.0" y="409.0" width="241" height="283" />
+        </mxCell>
+        <mxCell id="amrt" value="amr_sub  |  구현" vertex="1" parent="amr" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=21;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="3.0" y="16.0" width="235" height="42" />
+        </mxCell>
+        <mxCell id="amrs" value="robot2 · robot8&#10;압축 RGB · odom · 배터리&#10;/cam/detect 원본 수신&#10;&#10;장비별 최신값을 메모리에 보관&#10;AMR 영상 구독은 계속 유지" vertex="1" parent="amr" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=16;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="3.0" y="71.0" width="235" height="188" />
+        </mxCell>
+        <mxCell id="service" value="" vertex="1" parent="ctl" style="rounded=1;fillColor=#edf5fb;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="290.0" y="92.0" width="200" height="600" />
+        </mxCell>
+        <mxCell id="bt" value="브리지  |  제안" vertex="1" parent="ctl" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=20;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="293.0" y="120.0" width="194" height="46" />
+        </mxCell>
+        <mxCell id="bs" value="장비 ID · 시각 매핑&#10;배터리 단위 변환&#10;동일 탐지 ID 유지" vertex="1" parent="ctl" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=16;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="293.0" y="181.0" width="194" height="108" />
+        </mxCell>
+        <mxCell id="down" value="↓" vertex="1" parent="ctl" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=24;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="293.0" y="302.0" width="194" height="37" />
+        </mxCell>
+        <mxCell id="at" value="FastAPI  |  제안" vertex="1" parent="ctl" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=20;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="293.0" y="355.0" width="194" height="44" />
+        </mxCell>
+        <mxCell id="ass" value="PUT  최신 관측&#10;POST  신규 이벤트&#10;&#10;출처와 버전 검증&#10;중복 사건 방지&#10;커밋 후 변경 공개" vertex="1" parent="ctl" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=16;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="293.0" y="416.0" width="194" height="192" />
+        </mxCell>
+        <mxCell id="camlink" edge="1" source="cam" target="service" parent="1" style="endArrow=block;strokeColor=#53728a;strokeWidth=2;exitX=1.0;exitY=0.48221343873517786;entryX=0.0;entryY=0.20333333333333334;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="amrlink" edge="1" source="amr" target="service" parent="1" style="endArrow=block;strokeColor=#53728a;strokeWidth=2;exitX=1.0;exitY=0.3745583038869258;entryX=0.0;entryY=0.705;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="cctv" value="" vertex="1" parent="db" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="22.0" y="90.0" width="496" height="138" />
+        </mxCell>
+        <mxCell id="cctvt" value="cctv_states  |  카메라별 현재 상태" vertex="1" parent="cctv" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=22;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="4.0" y="8.0" width="488" height="43" />
+        </mxCell>
+        <mxCell id="cctvs" value="_id: cctv1 / cctv2   ·   videoConnected&#10;lastVideoReceivedAt   ·   lastDetection" vertex="1" parent="cctv" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="55.0" width="486" height="76" />
+        </mxCell>
+        <mxCell id="events" value="" vertex="1" parent="db" style="rounded=1;fillColor=#faf6fc;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="22.0" y="260.0" width="496" height="263" />
+        </mxCell>
+        <mxCell id="eventst" value="events  |  사건 1건당 문서 1개" vertex="1" parent="events" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=23;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="7.0" y="5.0" width="482" height="45" />
+        </mxCell>
+        <mxCell id="eventss" value="_id · sourceType · sourceId · kind · message&#10;occurredAt · receivedAt · warning · payload" vertex="1" parent="events" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="6.0" y="54.0" width="484" height="54" />
+        </mxCell>
+        <mxCell id="nested" value="" vertex="1" parent="events" style="rounded=1;fillColor=#efe6f4;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="18.0" y="123.0" width="460" height="125" />
+        </mxCell>
+        <mxCell id="nestedt" value="site_state  |  선택 하위 문서" vertex="1" parent="nested" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=22;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="4.0" y="8.0" width="452" height="43" />
+        </mxCell>
+        <mxCell id="nesteds" value="status: safe / terror&#10;updatedAt   ·   causeEventId" vertex="1" parent="nested" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="55.0" width="450" height="63" />
+        </mxCell>
+        <mxCell id="robots" value="" vertex="1" parent="db" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="22.0" y="555.0" width="496" height="147" />
+        </mxCell>
+        <mxCell id="robotst" value="amr_states  |  로봇별 현재 상태" vertex="1" parent="robots" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=22;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="4.0" y="8.0" width="488" height="43" />
+        </mxCell>
+        <mxCell id="robotss" value="_id: robot2 / robot8   ·   position · cameraHeadingDeg&#10;task · batteryPct · updatedAt&#10;videoConnected · lastVideoReceivedAt" vertex="1" parent="robots" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="55.0" width="486" height="85" />
+        </mxCell>
+        <mxCell id="channels" value="" vertex="1" parent="ui" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="22.0" y="90.0" width="436" height="112" />
+        </mxCell>
+        <mxCell id="channelst" value="CCTV 영상 · 장비 수신 현황" vertex="1" parent="channels" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=22;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="4.0" y="8.0" width="428" height="43" />
+        </mxCell>
+        <mxCell id="channelss" value="채널별 수신 상태 · 마지막 정상 수신 시각" vertex="1" parent="channels" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="55.0" width="426" height="50" />
+        </mxCell>
+        <mxCell id="log" value="" vertex="1" parent="ui" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="22.0" y="260.0" width="436" height="112" />
+        </mxCell>
+        <mxCell id="logt" value="최근 이벤트 · 선택 상세" vertex="1" parent="log" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=22;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="4.0" y="8.0" width="428" height="43" />
+        </mxCell>
+        <mxCell id="logs" value="발생 시각 내림차순 5건 · 원인 장비와 메시지" vertex="1" parent="log" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="55.0" width="426" height="50" />
+        </mxCell>
+        <mxCell id="alarm" value="" vertex="1" parent="ui" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="22.0" y="396.0" width="436" height="112" />
+        </mxCell>
+        <mxCell id="alarmt" value="현장 상태 · 경보 원인" vertex="1" parent="alarm" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=22;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="4.0" y="8.0" width="428" height="43" />
+        </mxCell>
+        <mxCell id="alarms" value="site_state가 있는 최신 상태 문서 조회&#10;causeEventId로 원인 사건 연결" vertex="1" parent="alarm" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="55.0" width="426" height="50" />
+        </mxCell>
+        <mxCell id="map" value="" vertex="1" parent="ui" style="rounded=1;fillColor=#ffffff;strokeColor=#94aec1;;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="22.0" y="560.0" width="436" height="138" />
+        </mxCell>
+        <mxCell id="mapt" value="지도 · AMR 상태 카드와 팝업" vertex="1" parent="map" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=22;fontStyle=1;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="4.0" y="8.0" width="428" height="43" />
+        </mxCell>
+        <mxCell id="maps" value="장비 위치 · 작업 · 배터리 · 갱신 시각" vertex="1" parent="map" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=18;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="5.0" y="55.0" width="426" height="76" />
+        </mxCell>
+        <mxCell id="cs" edge="1" source="service" target="cctv" parent="1" style="endArrow=block;strokeColor=#497486;strokeWidth=2;exitX=1.0;exitY=0.105;entryX=0.0;entryY=0.47101449275362317;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ce" edge="1" source="service" target="events" parent="1" style="endArrow=block;strokeColor=#497486;strokeWidth=2;exitX=1.0;exitY=0.355;entryX=0.0;entryY=0.19011406844106463;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ae" edge="1" source="service" target="events" parent="1" style="endArrow=block;strokeColor=#497486;strokeWidth=2;exitX=1.0;exitY=0.6016666666666667;entryX=0.0;entryY=0.7072243346007605;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="as" edge="1" source="service" target="robots" parent="1" style="endArrow=block;strokeColor=#497486;strokeWidth=2;exitX=1.0;exitY=0.8816666666666667;entryX=0.0;entryY=0.4489795918367347;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="outchannels" edge="1" source="cctv" target="channels" parent="1" style="endArrow=block;strokeColor=#397967;strokeWidth=2;exitX=1.0;exitY=0.34782608695652173;entryX=0.0;entryY=0.42857142857142855;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="rlchannels" value="조회 결과" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="252" width="159" height="28" />
+        </mxCell>
+        <mxCell id="inchannels" edge="1" source="channels" target="cctv" parent="1" style="endArrow=block;strokeColor=#75839b;strokeWidth=2;exitX=0.0;exitY=0.7857142857142857;entryX=1.0;entryY=0.6376811594202898;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="qlchannels" value="조회" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="294" width="159" height="26" />
+        </mxCell>
+        <mxCell id="outlog" edge="1" source="events" target="log" parent="1" style="endArrow=block;strokeColor=#397967;strokeWidth=2;exitX=1.0;exitY=0.18250950570342206;entryX=0.0;entryY=0.42857142857142855;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="rllog" value="조회 결과" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="422" width="159" height="28" />
+        </mxCell>
+        <mxCell id="inlog" edge="1" source="log" target="events" parent="1" style="endArrow=block;strokeColor=#75839b;strokeWidth=2;exitX=0.0;exitY=0.7857142857142857;entryX=1.0;entryY=0.33460076045627374;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="qllog" value="조회" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="464" width="159" height="26" />
+        </mxCell>
+        <mxCell id="outalarm" edge="1" source="nested" target="alarm" parent="1" style="endArrow=block;strokeColor=#397967;strokeWidth=2;exitX=1.0;exitY=0.48;entryX=0.0;entryY=0.41964285714285715;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="rlalarm" value="조회 결과" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="557" width="159" height="28" />
+        </mxCell>
+        <mxCell id="inalarm" edge="1" source="alarm" target="nested" parent="1" style="endArrow=block;strokeColor=#75839b;strokeWidth=2;exitX=0.0;exitY=0.7767857142857143;entryX=1.0;entryY=0.8;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="qlalarm" value="조회" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="599" width="159" height="26" />
+        </mxCell>
+        <mxCell id="outmap" edge="1" source="robots" target="map" parent="1" style="endArrow=block;strokeColor=#397967;strokeWidth=2;exitX=1.0;exitY=0.35374149659863946;entryX=0.0;entryY=0.34057971014492755;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="rlmap" value="조회 결과" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="721" width="159" height="28" />
+        </mxCell>
+        <mxCell id="inmap" edge="1" source="map" target="robots" parent="1" style="endArrow=block;strokeColor=#75839b;strokeWidth=2;exitX=0.0;exitY=0.6304347826086957;entryX=1.0;entryY=0.6258503401360545;exitPerimeter=0;entryPerimeter=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="qlmap" value="조회" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=15;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="1184" y="763" width="159" height="26" />
+        </mxCell>
+        <mxCell id="foot" value="코드 확인  ·  두 구독 노드는 최신 메시지를 메모리에 보관합니다. 관제 → DB 쓰기와 DB ↔ UI 조회 화살표는 연동 설계입니다." vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=19;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="25" y="900" width="1790" height="43" />
+        </mxCell>
+        <mxCell id="mapnote" value="연동 시 매핑  ·  cam1/2 → cctv1/2  |  odom → 지도 좌표 변환  |  BatteryState.percentage → batteryPct  |  작업·시야 방향·현장 상태의 공급원은 별도 연동" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=17;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="25" y="951" width="1790" height="36" />
+        </mxCell>
+        <mxCell id="sim" value="향후 확장  ·  Isaac Sim은 관제에 연결하고 UI에는 별도의 가상 화면을 추가할 예정입니다." vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontColor=#17354d;fontSize=17;fontStyle=0;whiteSpace=wrap;html=0;fontFamily=Arial;">
+          <mxGeometry as="geometry" x="25" y="1005" width="1790" height="34" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -24,7 +24,7 @@ setup(
     entry_points={
         "console_scripts": [
             "task_manager = vanguard_interface.docking_task:task_main",
-            "dock_adapter = vanguard_interface.docking_task:adapter_main",
+            "cctv_equipment_test = vanguard_interface.equipment_test:main",
             "cam_sub = vanguard_interface.cam_sub:main",
             "amr_sub = vanguard_interface.amr_sub:main",
             "events = vanguard_interface.events:main",

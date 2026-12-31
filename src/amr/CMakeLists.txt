@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.8)
+project(vanguard_amr)
+find_package(ament_cmake REQUIRED)
+install(PROGRAMS move/patrol.py DESTINATION lib/${PROJECT_NAME} RENAME patrol)
+ament_package()

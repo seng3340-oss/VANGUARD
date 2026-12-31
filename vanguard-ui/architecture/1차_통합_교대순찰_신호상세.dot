@@ -1,0 +1,33 @@
+digraph G {
+graph [bgcolor="#f8fafc",pad=.35,nodesep=.4,ranksep=.27,dpi=140,labelloc=t,labeljust=l,label="1차 통합  |  교대 순찰과 상황 처리\n",fontname="Noto Sans CJK KR Bold",fontsize=24,fontcolor="#16334a"]
+node [shape=box,style=filled,fillcolor=white,color="#688397",fontcolor="#17394f",fontname="Noto Sans CJK KR",fontsize=14,margin=".19,.11",penwidth=1.35]
+edge [color="#47677c",fontcolor="#254d66",fontname="Noto Sans CJK KR Bold",fontsize=12,arrowsize=.74,penwidth=1.5]
+s [shape=oval,label="시작",fillcolor="#d9eee7"]
+p [label=<<B>AMR 2대 교대 순찰<BR/>5분마다 순찰 담당 교대 · 한 번에 1대 순찰</B><BR/><FONT POINT-SIZE="11" COLOR="#345568">mission_manager · 5분 교대 타이머<BR/>→ Nav2  /{robot}/follow_waypoints<BR/>nav2_msgs/action/FollowWaypoints</FONT>>,fillcolor="#def2eb"]
+q [shape=diamond,label="CCTV가 테러범을\n인식했는가?",fillcolor="#fff0cb"]
+r [label="교대 순찰 계속"]
+subgraph cluster_signal {
+label="CCTV → 관제 → AMR  |  인식 신호 전달"
+fontsize=14; color="#90b6ce"; style=rounded
+cam [label="CCTV  ·  Detection",fillcolor="#dfeefa"]
+control [label="관제  ·  Task",fillcolor="#dfeefa"]
+amr [label="AMR 임무 서버  ·  mission_manager",fillcolor="#dfeefa"]
+cam -> control [label="  Detection 발행 → Task 구독\l  /detecting/threat_tracks\l  detecting_interfaces/msg/ThreatTrackArray\l",fontsize=11]
+control -> amr [label="  Task 발행 → mission_manager 구독  [제안]\l  /control/situation_alert  [제안 토픽]\l  메시지 타입 미정\l",style=dashed,fontsize=11]
+}
+
+k [shape=diamond,label="신호를 받은 AMR이\n순찰 중인가?",fillcolor="#fff0cb"]
+a [label=<<B>도킹 중인 AMR<BR/>언도킹 완료</B><BR/><FONT POINT-SIZE="11" COLOR="#345568">임무 서버 → Create 3  /{robot}/undock<BR/>irobot_create_msgs/action/Undock · 성공 확인</FONT>>,fillcolor="#e5eff7"]
+b [label=<<B>순찰 중인 AMR<BR/>언도킹 상태 유지</B><BR/><FONT POINT-SIZE="11" COLOR="#345568">임무 서버 · 현재 순찰 상태 유지</FONT>>,fillcolor="#e5eff7"]
+t [label="30초 대기",fillcolor="#fff0cb"]
+f [label=<<B>상황 종료 판단</B><BR/><FONT POINT-SIZE="11" COLOR="#345568">임무 서버 · 30초 타이머 만료<BR/>관제 Task → Detection  /detecting/end_situation<BR/>요청 situation_id  ·  응답 success, message</FONT>>]
+g [label=<<B>해당 AMR 도킹</B><BR/><FONT POINT-SIZE="11" COLOR="#345568">임무 서버 → Create 3  /{robot}/dock<BR/>irobot_create_msgs/action/Dock</FONT>>]
+z [shape=oval,label=<<B>도킹 완료</B><BR/><FONT POINT-SIZE="11" COLOR="#345568">/{robot}/dock_status  ·  is_docked 확인</FONT>>,fillcolor="#d9eee7"]
+s -> p -> q
+{rank=same;q;r} q:e -> r:w [label=" 미인식 "]; r:n -> p:e [constraint=false]
+q -> cam [label="  인식"]; amr -> k
+{rank=same;a;b}
+k -> a [label="  아니오"]; k -> b [label="  예"]
+a -> t [label="  언도킹 완료 시점부터  "]; b -> t [label="  신호 수신 시점부터  "]
+t -> f [label="  30초 경과"]; f -> g -> z
+}

@@ -1,4 +1,4 @@
-"""ROS 2 transport for the isolated VANGUARD integration lab."""
+"""ROS 2 transport for the CCTV lab and the two-base docking test."""
 import io
 import json
 import os
@@ -10,7 +10,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
-from .core import Session
+from .core import Session, point
 
 DEFAULTS = dict(mode="fake", interface="json", camera=2, device="0",
                 person_model="", handgun_model="", calibration="", map_yaml="", occlusion_roi="",
@@ -20,6 +20,17 @@ DEFAULTS = dict(mode="fake", interface="json", camera=2, device="0",
 def qos(reliability, depth):
     return QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=depth,
                       reliability=reliability, durability=DurabilityPolicy.VOLATILE)
+
+def check_network(domain, mode, allow_lab_network):
+    if domain == 8:
+        if mode != "live":
+            raise RuntimeError("ROS domain 8 requires live webcam input; run fake input on domain 99")
+        return
+    if domain != 99:
+        raise RuntimeError("Use ROS domain 8 for live docking or domain 99 for the CCTV lab")
+    local = os.getenv("ROS_LOCALHOST_ONLY") == "1" or os.getenv("ROS_AUTOMATIC_DISCOVERY_RANGE") == "LOCALHOST"
+    if not local and not allow_lab_network:
+        raise RuntimeError("Set ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST or explicitly enable isolated lab network")
 
 def fill_stamp(dst, src):
     dst.sec, dst.nanosec=src["sec"],src["nanosec"]
@@ -52,10 +63,8 @@ class Detecting(Node):
         self.p={k:self.get_parameter(k).value for k in DEFAULTS}
         if self.p["mode"] not in ("fake","live") or self.p["interface"] not in ("typed","json"):
             raise ValueError("mode must be fake/live and interface typed/json")
-        if os.getenv("ROS_DOMAIN_ID")!="99":
-            raise RuntimeError("Integration lab requires isolated ROS_DOMAIN_ID=99")
-        if not self.p["allow_lab_network"] and not (os.getenv("ROS_LOCALHOST_ONLY")=="1" or os.getenv("ROS_AUTOMATIC_DISCOVERY_RANGE")=="LOCALHOST"):
-            raise RuntimeError("Set ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST or explicitly enable isolated lab network")
+        self.domain = self.context.get_domain_id()
+        check_network(self.domain, self.p["mode"], self.p["allow_lab_network"])
         if self.p["mode"]=="live" and not self.p["confirm_geometry"]:
             raise ValueError("confirm_geometry requires matching native camera geometry and explicit lab consent")
         for k in ("person_conf","person_iou","object_conf"):
@@ -78,7 +87,7 @@ class Detecting(Node):
         self.create_timer(.2,self.publish_detection)
         self.worker=threading.Thread(target=self.work,daemon=True)
         self.worker.start()
-        self.get_logger().info(f"LAB ONLY: {self.p['mode']} / {self.p['interface']}; do not connect robot motion")
+        self.get_logger().info(f"CCTV domain={self.domain} mode={self.p['mode']} interface={self.p['interface']}")
 
     def now_ns(self): return self.get_clock().now().nanoseconds
 
@@ -103,6 +112,12 @@ class Detecting(Node):
             self.send(payload)
 
     def send(self,payload):
+        if self.domain == 8:
+            # A stationary docking cycle needs the situation state, not map positions.
+            payload = {**payload, "tracks": [
+                {**track, "position_valid": False, "position": point((0., 0.)), "path": []}
+                for track in payload["tracks"]
+            ]}
         if self.p["interface"]=="typed": msg=typed_message(payload)
         else: msg=String(data=json.dumps(payload,allow_nan=False))
         self.detect_pub.publish(msg)

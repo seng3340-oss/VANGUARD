@@ -1,0 +1,20 @@
+storage:
+  dbPath: /home/hv-10/rokey_ws/mongodb/.data
+systemLog:
+  destination: file
+  path: /home/hv-10/rokey_ws/mongodb/.data/mongod.log
+  logAppend: true
+net:
+  port: 27018
+  bindIp: 127.0.0.1,172.30.1.10
+  unixDomainSocket:
+    enabled: false
+  tls:
+    mode: requireTLS
+    certificateKeyFile: /home/hv-10/rokey_ws/mongodb/.runtime/access/server.pem
+    CAFile: /home/hv-10/rokey_ws/mongodb/.runtime/access/ca.crt
+    allowConnectionsWithoutCertificates: true
+security:
+  authorization: enabled
+processManagement:
+  fork: true
