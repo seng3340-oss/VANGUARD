@@ -10,6 +10,7 @@ from amr_camera.crop import crop_around, sharpness
 from amr_camera.detector import Box
 from amr_camera.gun_track import GunTrack
 from amr_camera.pipeline import Alert, GunState, Pipeline, belongs_to
+from amr_camera.settings import FIRST_SCORE
 from amr_camera.vote import Vote
 from video_check.totals import Totals, table
 
@@ -153,15 +154,17 @@ def test_one_wrong_frame_gives_no_alert():
     assert all(r.alert is Alert.NONE for r in results)
 
 
-def test_weak_bag_is_ignored():
-    """로봇 충전기는 낮은 점수의 검은 가방으로 보인다. 점수가 높은 진짜 가방만 확정한다."""
+def test_weak_bag_is_ignored(monkeypatch):
+    """FIRST_SCORE 를 켰을 때: 로봇 충전기는 낮은 점수의 검은 가방으로 보인다. 점수가 높은 진짜 가방만 확정한다."""
+    monkeypatch.setitem(FIRST_SCORE, "hazard", 0.85)
     for score, confirmed in [(0.6, []), (0.9, ["hazard"])]:
         bag = Box("hazard", score, (100, 100, 200, 200))
         assert run([(SHARP, [bag], [])] * 4)[-1].confirmed == confirmed
 
 
-def test_confirmed_bag_is_kept_at_low_score():
-    """확정한 가방은 움직여서 점수가 떨어져도 이어 가고, 1초 넘게 사라지면 다시 높은 점수를 요구한다."""
+def test_confirmed_bag_is_kept_at_low_score(monkeypatch):
+    """FIRST_SCORE 를 켰을 때: 확정한 가방은 움직여서 점수가 떨어져도 이어 가고, 1초 넘게 사라지면 다시 높은 점수를 요구한다."""
+    monkeypatch.setitem(FIRST_SCORE, "hazard", 0.85)
     strong, weak = [Box("hazard", score, (100, 100, 200, 200)) for score in (0.9, 0.5)]
     results = run([(SHARP, [strong], [])] * 3 + [(SHARP, [weak], [])] * 20 + [(SHARP, [], [])] * 20 + [(SHARP, [weak], [])] * 5)
     assert all(result.confirmed == ["hazard"] for result in results[2:23])

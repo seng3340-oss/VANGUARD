@@ -5,7 +5,7 @@ OBJECT_CLASSES = tuple(name for name in CLASSES if name != "gun")  # 1차 모델
 GUN_OWNER = "terrorist"  # 이 물체를 찾았을 때만 총을 확인한다
 
 MIN_SCORE = 0.35      # AI 점수가 이보다 낮은 상자는 버림
-FIRST_SCORE = {"hazard": 0.85}  # 처음 확정할 때만 쓰는 높은 기준. 로봇 충전기를 검은 가방으로 잘못 봐서 둠
+FIRST_SCORE = {}      # 처음 확정할 때만 기준을 높일 물체. 예: {"hazard": 0.85} (README 의 "신뢰도 기준 바꾸기")
 HINT_SCORE = 0.1      # 총은 이 점수까지 받아서, 이미 찾은 총을 따라갈 때만 씀
 IMAGE_SIZE = 960      # AI 입력 크기. 학습할 때와 같아야 함
 
