@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  channels, robots, type CctvDetection, type ChannelId, type FloorMap,
+  isRobot, robots, type CctvDetection, type ChannelId, type FloorMap,
   type PsimState, type RobotId, type RobotState, type VideoState,
 } from "./psim-state";
 
@@ -13,6 +13,7 @@ type RobotMessage = Pick<RobotState, "connected" | "task" | "ready" | "videoConn
 };
 type StatusMessage = {
   type: "status";
+  videoIds: ChannelId[];
   robots: RobotMessage[];
   videos: Partial<Record<ChannelId, { connected: boolean; receivedAt: string }>>;
   cctvDetection?: (Omit<CctvDetection, "receivedAt"> & { receivedAt: string }) | null;
@@ -34,11 +35,12 @@ export function useLiveMonitor() {
 
   useEffect(() => {
     let socket: WebSocket;
+    let channels: readonly ChannelId[] = [];
     let retry: number | undefined;
     let initialFrameTimer: number | undefined;
     let animationFrame: number | undefined;
     let stopped = false;
-    const frames: Partial<Record<ChannelId, { url: string; previous?: string }>> = {};
+    const frames: Record<string, { url: string; previous?: string }> = {};
 
     function clearFrames() {
       window.cancelAnimationFrame(animationFrame ?? 0);
@@ -65,6 +67,8 @@ export function useLiveMonitor() {
           if (message.type === "status") {
             window.clearTimeout(initialFrameTimer);
             setPhase("ready");
+            // 영상 패킷 첫 바이트는 이 연결에서 서버가 보낸 채널 목록의 인덱스다.
+            channels = message.videoIds;
             setStatus(message);
           } else if (message.type === "map") {
             setMap(message.map);
@@ -123,6 +127,7 @@ export function useLiveMonitor() {
     }];
   })) as Record<RobotId, RobotState>;
 
+  const channels = status?.videoIds ?? robots;
   const videos = Object.fromEntries(channels.map((id) => {
     const incoming = status?.videos[id];
     return [id, {
@@ -134,6 +139,7 @@ export function useLiveMonitor() {
 
   const detection = status?.cctvDetection;
   const state: PsimState = {
+    channels, cameras: channels.filter((id) => !isRobot(id)),
     robots: statuses, videos, map,
     cctvDetection: detection ? { ...detection, receivedAt: Date.parse(detection.receivedAt) } : null,
     archive: status?.archive ?? { retrying: false, dropped: 0 },

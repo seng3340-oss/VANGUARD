@@ -17,8 +17,7 @@ type EventPage = { events: StoredEvent[]; hasMore: boolean };
 
 const sources = [
   ["", "모든 ROS 토픽"],
-  ["/cam1/rgb/compressed", "CCTV 01 영상"],
-  ["/cam2/rgb/compressed", "CCTV 02 영상"],
+  ["cctv", "CCTV 영상"],
   ["/cam/detect", "CCTV 탐지"],
   ["/robot2/odom", "AMR 02 오도메트리"],
   ["/robot8/odom", "AMR 08 오도메트리"],
@@ -34,6 +33,7 @@ const button = "rounded border border-slate-400 bg-white px-3 py-1.5 font-semibo
 
 export default function History() {
   const [source, setSource] = useState("");
+  const [cameraNumber, setCameraNumber] = useState("1");
   const [customTopic, setCustomTopic] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -97,7 +97,8 @@ export default function History() {
       return;
     }
     const query = new URLSearchParams({ start: from.toISOString(), end: to.toISOString() });
-    const topic = source === "custom" ? customTopic.trim() : source;
+    const topic = source === "cctv" ? `/cam${Number(cameraNumber)}/rgb/compressed`
+      : source === "custom" ? customTopic.trim() : source;
     if (topic) query.set("topic", topic);
     setRange(query.toString());
     setPages([]);
@@ -135,6 +136,10 @@ export default function History() {
             {sources.map(([topic, label]) => <option key={topic} value={topic}>{label}</option>)}
           </select>
         </label>
+        {source === "cctv" && <label className="grid gap-1">CCTV 번호
+          <input className={field} type="number" min={1} max={254} required value={cameraNumber}
+            onChange={(event) => setCameraNumber(event.target.value)} />
+        </label>}
         {source === "custom" && <label className="grid gap-1">토픽 이름
           <input className={field} required pattern="/.+" value={customTopic} onChange={(event) => setCustomTopic(event.target.value)} />
         </label>}

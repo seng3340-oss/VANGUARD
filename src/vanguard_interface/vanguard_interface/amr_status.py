@@ -79,8 +79,11 @@ def _decode_status(topic: str, message: String) -> dict:
         "position_valid": position_valid,
     }
     if position_valid:
-        # 관제 지도용 로봇 위치만 사용한다. 내부 좌표계의 x, y, yaw는 섞지 않는다.
-        for field in ("map_x", "map_y", "map_yaw"):
+        # 통합 지도(site)와 개별 지도(map)에 맞는 두 좌표를 각각 검증한다.
+        fields = ("map_x", "map_y", "map_yaw")
+        if header["frame_id"].lstrip("/") == "site" and all(key in data for key in ("x", "y", "yaw")):
+            fields += ("x", "y", "yaw")
+        for field in fields:
             value = data.get(field)
             try:
                 valid = type(value) in (int, float) and isfinite(value)

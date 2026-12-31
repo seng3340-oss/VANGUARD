@@ -1,6 +1,6 @@
 # VANGUARD TurtleBot ROS 2 인터페이스
 
-`robot2`, `robot8`의 장비 데이터와 AMR 작업 상태, `cam1`, `cam2`의 압축 영상 구독과 CCTV 상황 종료 요청을 제공하는 ROS 2 Jazzy 패키지입니다.
+`robot2`, `robot8`의 장비 데이터와 AMR 작업 상태, 설정된 CCTV의 압축 영상 구독과 CCTV 상황 종료 요청을 제공하는 ROS 2 Jazzy 패키지입니다.
 
 ## 실행
 
@@ -19,7 +19,14 @@ ros2 run vanguard_interface amr_sub
 
 ## CCTV 영상
 
-`cam_sub`는 `/cam1/rgb/compressed`, `/cam2/rgb/compressed`를 `sensor_msgs/msg/CompressedImage`로 구독합니다. QoS는 `BEST_EFFORT`, `KEEP_LAST(1)`, `VOLATILE`입니다.
+영상 구독 대수는 프로세스 시작 시 `VANGUARD_CCTV_COUNT`로 정합니다. 기본값은 2이고 허용 범위는 0~254입니다. 관제, `cam_sub`, CCTV 상태 저장 프로세스에 같은 값을 지정합니다.
+
+```bash
+export VANGUARD_CCTV_COUNT=3
+ros2 run vanguard_interface cam_sub
+```
+
+3대 설정은 `/cam1/rgb/compressed`부터 `/cam3/rgb/compressed`까지 각각 `sensor_msgs/msg/CompressedImage`로 구독합니다. 각 채널에 대응하는 영상 발행기가 필요합니다. QoS는 `BEST_EFFORT`, `KEEP_LAST(1)`, `VOLATILE`입니다.
 
 ## CCTV 상황 종료
 
@@ -67,7 +74,7 @@ ros2 run vanguard_interface amr_pub stop
 `amr_sub`와 FastAPI 관제 노드는 `RELIABLE`, `KEEP_LAST(10)`, `VOLATILE` QoS로 같은 상태 토픽을 구독합니다. `amr_sub`에서는 `latest_robot_status`와 `latest_mission_state`로 최신값을 읽을 수 있습니다.
 
 - 로봇별 상태는 `header`, `robot`, `task_id`, `state`, `ready`, `note`, `position_valid`를 사용합니다. `state`는 `0` 진행 중, `1` 작업 완료, `2` 실패, `3` 추가 작업 없음입니다.
-- `position_valid=true`인 현재 로봇 위치만 `map_x`, `map_y`, `map_yaw`로 읽습니다. 화면에는 표시 중인 지도와 위치의 좌표계가 같은 경우만 좌표가 나타납니다.
+- `position_valid=true`이면 `/swat/map`의 `site` 프레임에는 상태 헤더가 `site`인 `x, y, yaw`를 사용합니다. `map` 프레임에서는 `map_x, map_y, map_yaw`를 사용합니다.
 - 전체 임무 상태에서는 `header`, `state`, `mode`, `robots`를 사용합니다.
 - 작업 상태를 처음 받은 로봇은 이후 해당 상태 토픽을 마지막으로 수신한 시각을 기준으로 연결을 판정합니다. **2초 동안 새 상태가 없으면 수신 중단**으로 표시합니다. 이 경우에도 배터리나 영상의 수신 여부는 각각 확인할 수 있습니다.
 

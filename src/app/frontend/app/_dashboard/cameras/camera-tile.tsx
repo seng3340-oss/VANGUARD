@@ -1,4 +1,4 @@
-import { devices, formatTime, type ChannelId, type VideoState } from "../psim-state";
+import { deviceInfo, formatTime, type ChannelId, type PsimState } from "../psim-state";
 import { StatusDot } from "../ui";
 
 const pictureSizes = {
@@ -7,14 +7,16 @@ const pictureSizes = {
   preview: "aspect-video",
 };
 
-export function CameraTile({ id, video, variant, selected, onSelect }: {
+export function CameraTile({ id, state, variant, selected, onSelect }: {
   id: ChannelId;
-  video: VideoState;
+  state: PsimState;
   variant: keyof typeof pictureSizes;
   selected?: boolean;
   onSelect?: () => void;
 }) {
-  const { name, channel, zone } = devices[id];
+  const video = state.videos[id];
+  const { name, zone } = deviceInfo(id);
+  const channel = `CH${String(state.channels.indexOf(id) + 1).padStart(2, "0")}`;
   const time = video.receivedAt === null ? "—" : formatTime(video.receivedAt);
   const overlay = "absolute rounded-xs bg-[#070d17de] px-1 py-0.5 font-mono text-[9px] whitespace-nowrap text-blue-100";
 
