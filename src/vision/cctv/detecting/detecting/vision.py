@@ -6,7 +6,9 @@ from .core import Track, valid_box
 from .map_core import Floor, MetricEstimator, sha
 
 class Vision:
+    """카메라 입력, 모델 추론, 지도 투영 및 로컬 시각화를 담당하는 모듈."""
     def __init__(self, p, *, map_enabled=True):
+        """보정 자료, 가중치 무결성, 클래스 설정, 추적기 및 영상 입력을 초기화한다."""
         import cv2
         import numpy as np
         import yaml
@@ -16,8 +18,10 @@ class Vision:
         self.p = p
         self.floor = Floor(p["calibration"], p["map_yaml"], p["occlusion_roi"] or None, full_map=False) if map_enabled else None
         self.est = MetricEstimator(self.floor) if self.floor is not None else None
+        # 학습·검증한 모델과 실제 적용 모델의 일치 여부를 시작 시 확인한다.
         for name in ("person_model", "handgun_model"):
-            if not Path(p[name]).is_file(): raise FileNotFoundError(p[name])
+            if not Path(p[name]).is_file():
+                raise FileNotFoundError(p[name])
         if sha(p["person_model"]) != "a6d74eadcf034257640df73f60ac917f8423746b9c4c9dcb3651a037bb7d0fd9":
             raise ValueError("person model differs from tested CrowdHuman V2 E50")
         if sha(p["handgun_model"]) != "70de2cb1875c85cfe373d6dea6d1a6a6e83b45652ae919032a8a6d4f68361933":
@@ -28,6 +32,7 @@ class Vision:
         if len(self.handgun.names) != 1:
             raise ValueError("expected single-class handgun model")
         self.tmp = tempfile.TemporaryDirectory()
+        # 설치된 라이브러리 기본 설정에 기존 프로젝트 설정만 덮어쓴다.
         cfg = yaml.safe_load((Path(ultralytics.__file__).parent/"cfg/trackers/botsort.yaml").read_text())
         cfg.update(track_high_thresh=.35, new_track_thresh=.45)
         self.cfg = str(Path(self.tmp.name)/"bot_t3.yaml")
@@ -56,13 +61,16 @@ class Vision:
         return cap
 
     def read(self):
+        """프레임을 읽고 보정 당시의 원본 해상도와 일치하는지 검사한다."""
         ok, frame = self.cap.read()
-        if not ok: return None
+        if not ok:
+            return None
         if self.floor is not None and tuple(frame.shape[1::-1]) != self.floor.size:
             raise ValueError("native frame does not match calibration")
         return frame
 
     def infer(self,frame):
+        """동일 영상에서 사람 추적 및 모형 물체 검출 결과를 각각 반환한다."""
         opts=dict(imgsz=640,device=self.p["device"],verbose=False)
         b=self.person.track(frame,persist=True,tracker=self.cfg,classes=[0],
                             conf=self.p["person_conf"],iou=self.p["person_iou"],**opts)[0].boxes
@@ -79,15 +87,20 @@ class Vision:
         return tracks,objects
 
     def measure(self, now, active, tracks):
+        """선택 상태에 해당하는 관측값을 지도 모듈에 전달하고 관측 좌표만 반환한다."""
         chosen=next((t for t in tracks if active and t.ident==active[1]),None)
         if self.floor is None:
             return chosen,None
         if active!=self.token:
-            self.est.reset(); self.previous=None; self.previous_time=None; self.history=[]
+            self.est.reset()
+            self.previous=None
+            self.previous_time=None
+            self.history=[]
             self.token=active
         obs,why=self.floor.measurement(chosen.box if chosen else None,chosen.confidence if chosen else 0,
                                        self.previous,math.inf if self.previous_time is None else now-self.previous_time)
         r=self.est.step(now,active,active is not None,obs,why)
+        # 예측·외삽 결과는 실제 관측 좌표로 반환하지 않는다.
         if r["position_source"]=="OBSERVED" and chosen:
             self.previous,self.previous_time=chosen.box,now
             xy=(r["map_x"],r["map_y"])
@@ -98,7 +111,9 @@ class Vision:
         return chosen,xy
 
     def show(self,frame,tracks,objects,active,*,status=None):
-        if not self.p["show_gui"]: return True
+        """로컬 검토 화면에 검출 결과와 유효 관측 경로를 표시한다. ROS 영상과 별도이다."""
+        if not self.p["show_gui"]:
+            return True
         cv=self.cv
         image=frame.copy()
         for t in tracks:
@@ -117,18 +132,25 @@ class Vision:
         raster=cv.cvtColor(self.floor.raster,cv.COLOR_GRAY2BGR)
         raster=cv.resize(raster,None,fx=5,fy=5,interpolation=cv.INTER_NEAREST)
         previous=None
+        # 무효 구간의 앞뒤를 선으로 연결하지 않고 관측 구간만 표시한다.
         for xy in self.history:
-            if xy is None: previous=None; continue
+            if xy is None:
+                previous=None
+                continue
             p=tuple(map(int,(self.floor.world_pixel(xy)+.5)*5))
-            if previous is not None:cv.line(raster,previous,p,(0,180,0),2)
+            if previous is not None:
+                cv.line(raster,previous,p,(0,180,0),2)
             cv.circle(raster,p,2,(0,180,0),-1)
             previous=p
         cv.imshow("SLAM map (lab candidate)",raster)
         return cv.waitKey(1)&255 not in (ord("q"),27)
 
     def close(self):
-        if hasattr(self,"cap"): self.cap.release()
-        if hasattr(self,"tmp"): self.tmp.cleanup()
+        """영상 입력, 임시 추적기 설정 및 GUI 자원을 정리한다."""
+        if hasattr(self,"cap"):
+            self.cap.release()
+        if hasattr(self,"tmp"):
+            self.tmp.cleanup()
         if self.p["show_gui"]:
             try:
                 self.cv.destroyAllWindows()

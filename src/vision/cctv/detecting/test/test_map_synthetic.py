@@ -1,3 +1,4 @@
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,3 +36,14 @@ class TestMap(unittest.TestCase):
     def test_map_hash(self):
         self.map.write_text(self.map.read_text()+"\n")
         with self.assertRaises(ValueError):Floor(self.cal,self.map)
+
+
+class TestFileDigest(unittest.TestCase):
+    def test_streaming_hash_matches_original(self):
+        """스트림 해시와 기존 전체 파일 해시가 동일한지 확인한다."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "digest.bin"
+            for payload in (b"", b"abc", bytes(range(256)) * 8193):
+                with self.subTest(size=len(payload)):
+                    path.write_bytes(payload)
+                    self.assertEqual(sha(path), hashlib.sha256(path.read_bytes()).hexdigest())

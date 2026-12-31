@@ -126,3 +126,22 @@ python -m detecting.video_test \
 - JSONL은 프레임별 선택 ID, 검출 수, 추적 상태, 유효 위치 및 좌표, 처리 시간, 경로를 포함한다.
 - 동일 파일에 덮어쓰지 않는다. 종료 시 프레임 수, 선택 횟수, 마지막 상태 및 처리 FPS가 출력된다.
 - 동영상 테스트에서는 ROS 노드 및 통신을 실행하지 않으며, 하나의 영상에서는 상황 종료 없이 최초 선택만 유지한다.
+
+## 코드 리뷰 가이드
+
+현재 단일 카메라 통합 Lab의 실제 구현 기준이다. 최종 2대 카메라
+아키텍처, 실측 좌표 정확도 및 실제 대응 제어의 검증 완료를 의미하지 않는다.
+
+| 기능 | 구현 파일 / 주요 함수 | 검증 자료 |
+|---|---|---|
+| ROS 노드 초기화·영상/검출 발행 | `node.py` : `Detecting`, `publish_image`, `publish_detection` | 격리된 fake 통신 로그 |
+| 카메라·AI 추론·추적 | `vision.py` : `Vision.read`, `infer` | 동의한 참여자와 모형 물체의 녹화 영상 |
+| 상황 관리 | `core.py` : `Session` | `test_core.py` |
+| 지도 변환·관측 유효성 | `map_core.py` : `Floor`, `MetricEstimator` | `test_map_synthetic.py`, 독립 실측 검증 예정 |
+| 종료 메시지 및 JSON 호환 | `node.py` : `on_json_end`, `core.py` : `request` | `test_protocol_compat.py`, 격리 ROS 로그 |
+| 녹화 영상 재생(실제 노드와 분리) | `video_test.py` : `run_video` | `test_video_test.py`, JSONL 보고서 |
+
+- 기본 JSON 인터페이스, 기존 typed 호환 모드 및 파라미터는 그대로 유지한다.
+- 가중치·지도 파일의 SHA-256은 기존과 동일한 값으로 검증하며, 파일을
+  통째로 메모리에 읽지 않고 스트림으로 처리한다(Python 3.12).
+- 오프라인 단위 테스트는 ROS/GPU 실환경 및 물리 좌표 정확도를 증명하지 않는다.
