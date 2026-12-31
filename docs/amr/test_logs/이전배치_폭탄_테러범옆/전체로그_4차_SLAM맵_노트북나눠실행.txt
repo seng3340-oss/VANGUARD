@@ -1,0 +1,568 @@
+[INFO] [launch]: All log files can be found below /tmp/ws2/log/split8/2026-12-30-02-24-47-430491-vm-1410
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [map_compare-1]: process started with pid [1446]
+[INFO] [mission_manager-2]: process started with pid [1448]
+[INFO] [map_server-3]: process started with pid [1450]
+[INFO] [amcl-4]: process started with pid [1452]
+[INFO] [lifecycle_manager-5]: process started with pid [1454]
+[INFO] [nav_starter-6]: process started with pid [1458]
+[INFO] [scan_filter-7]: process started with pid [1460]
+[INFO] [tactical_search-8]: process started with pid [1462]
+[lifecycle_manager-5] [INFO] [1798597487.639602386] [robot1.lifecycle_manager_localization]: Creating
+[map_server-3] [INFO] [1798597487.650378507] [robot1.map_server]: 
+[map_server-3] 	map_server lifecycle node launched. 
+[map_server-3] 	Waiting on external lifecycle transitions to activate
+[map_server-3] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-3] [INFO] [1798597487.650410720] [robot1.map_server]: Creating
+[lifecycle_manager-5] [INFO] [1798597487.653704992] [robot1.lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[amcl-4] [INFO] [1798597487.654551791] [robot1.amcl]: 
+[amcl-4] 	amcl lifecycle node launched. 
+[amcl-4] 	Waiting on external lifecycle transitions to activate
+[amcl-4] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-4] [INFO] [1798597487.654794099] [robot1.amcl]: Creating
+[mission_manager-2] [INFO] [1798597487.804489418] [mission_manager]: S.W.A.T 실제 시연장 (SLAM 맵): 방 2개. /swat/start_patrol 을 부르면 순찰을 시작합니다.
+[map_server-3] [INFO] [1798597488.739020144] [robot1.map_server]: Configuring
+[map_server-3] [INFO] [1798597488.739082426] [map_io]: Loading yaml file: /tmp/ws2/install/swat_tactics/share/swat_tactics/config/SWAT_map.yaml
+[map_server-3] [INFO] [1798597488.739292998] [map_io]: resolution: 0.05
+[map_server-3] [INFO] [1798597488.739305944] [map_io]: origin[0]: -0.6
+[map_server-3] [INFO] [1798597488.739309382] [map_io]: origin[1]: -2.537
+[map_server-3] [INFO] [1798597488.739311520] [map_io]: origin[2]: 0
+[map_server-3] [INFO] [1798597488.739313675] [map_io]: free_thresh: 0.196
+[map_server-3] [INFO] [1798597488.739315820] [map_io]: occupied_thresh: 0.65
+[map_server-3] [INFO] [1798597488.739317932] [map_io]: mode: trinary
+[map_server-3] [INFO] [1798597488.739322493] [map_io]: negate: 0
+[map_server-3] [INFO] [1798597488.739479928] [map_io]: Loading image_file: /tmp/ws2/install/swat_tactics/share/swat_tactics/config/SWAT_map.pgm
+[map_server-3] [INFO] [1798597488.739671992] [map_io]: Read map /tmp/ws2/install/swat_tactics/share/swat_tactics/config/SWAT_map.pgm: 114 X 78 map @ 0.05 m/cell
+[map_server-3] [INFO] [1798597488.932072185] [robot1.map_server]: Activating
+[map_server-3] [INFO] [1798597488.932193234] [robot1.map_server]: Creating bond (map_server) to lifecycle manager.
+[map_compare-1] [INFO] [1798597488.949517236] [map_compare]: [지도][기존 맵] 114 x 78 칸을 불러옴
+[tactical_search-8] [WARN] [1798597488.965838500] [robot1.tactical_search]: [B13][robot1] 지도를 기다림 -> 멈추고 기다림
+[amcl-4] [INFO] [1798597489.194680043] [robot1.amcl]: Configuring
+[amcl-4] [INFO] [1798597489.194780965] [robot1.amcl]: initTransforms
+[amcl-4] [INFO] [1798597489.201431905] [robot1.amcl]: initPubSub
+[amcl-4] [INFO] [1798597489.211686507] [robot1.amcl]: Subscribed to map topic.
+[amcl-4] [INFO] [1798597489.222207915] [robot1.amcl]: Received a 114 X 78 map @ 0.050 m/pix
+[amcl-4] [INFO] [1798597489.380619525] [robot1.amcl]: Activating
+[amcl-4] [INFO] [1798597489.380668361] [robot1.amcl]: initialPoseReceived
+[amcl-4] [INFO] [1798597489.380684754] [robot1.amcl]: Setting pose (2.740000): -0.183 -0.985 -0.036
+[amcl-4] [INFO] [1798597489.381005833] [robot1.amcl]: Creating bond (amcl) to lifecycle manager.
+[amcl-4] [INFO] [1798597489.467331630] [robot1.amcl]: createLaserObject
+[nav_starter-6] [INFO] [1798597489.478682868] [robot1.nav_starter]: [켜기][robot1] 위치 추정 켜짐
+[INFO] [controller_server-9]: process started with pid [1583]
+[INFO] [smoother_server-10]: process started with pid [1585]
+[INFO] [planner_server-11]: process started with pid [1587]
+[INFO] [route_server-12]: process started with pid [1589]
+[INFO] [behavior_server-13]: process started with pid [1592]
+[INFO] [bt_navigator-14]: process started with pid [1597]
+[INFO] [waypoint_follower-15]: process started with pid [1601]
+[INFO] [velocity_smoother-16]: process started with pid [1605]
+[INFO] [collision_monitor-17]: process started with pid [1607]
+[INFO] [opennav_docking-18]: process started with pid [1611]
+[INFO] [lifecycle_manager-19]: process started with pid [1618]
+[planner_server-11] [INFO] [1798597492.711815965] [robot1.planner_server]: 
+[planner_server-11] 	planner_server lifecycle node launched. 
+[planner_server-11] 	Waiting on external lifecycle transitions to activate
+[planner_server-11] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-11] [INFO] [1798597492.712548568] [robot1.planner_server]: Creating
+[planner_server-11] [INFO] [1798597492.720161967] [robot1.global_costmap.global_costmap]: 
+[planner_server-11] 	global_costmap lifecycle node launched. 
+[planner_server-11] 	Waiting on external lifecycle transitions to activate
+[planner_server-11] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-11] [INFO] [1798597492.720384115] [robot1.global_costmap.global_costmap]: Creating Costmap
+[controller_server-9] [INFO] [1798597492.740449585] [robot1.controller_server]: 
+[controller_server-9] 	controller_server lifecycle node launched. 
+[controller_server-9] 	Waiting on external lifecycle transitions to activate
+[controller_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[smoother_server-10] [INFO] [1798597492.741651143] [robot1.smoother_server]: 
+[smoother_server-10] 	smoother_server lifecycle node launched. 
+[smoother_server-10] 	Waiting on external lifecycle transitions to activate
+[smoother_server-10] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[smoother_server-10] [INFO] [1798597492.742429444] [robot1.smoother_server]: Creating smoother server
+[controller_server-9] [INFO] [1798597492.744320300] [robot1.controller_server]: Creating controller server
+[waypoint_follower-15] [INFO] [1798597492.753785162] [robot1.waypoint_follower]: 
+[waypoint_follower-15] 	waypoint_follower lifecycle node launched. 
+[waypoint_follower-15] 	Waiting on external lifecycle transitions to activate
+[waypoint_follower-15] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[waypoint_follower-15] [INFO] [1798597492.754021852] [robot1.waypoint_follower]: Creating
+[controller_server-9] [INFO] [1798597492.754255349] [robot1.local_costmap.local_costmap]: 
+[controller_server-9] 	local_costmap lifecycle node launched. 
+[controller_server-9] 	Waiting on external lifecycle transitions to activate
+[controller_server-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-9] [INFO] [1798597492.754475162] [robot1.local_costmap.local_costmap]: Creating Costmap
+[velocity_smoother-16] [INFO] [1798597492.754682567] [robot1.velocity_smoother]: 
+[velocity_smoother-16] 	velocity_smoother lifecycle node launched. 
+[velocity_smoother-16] 	Waiting on external lifecycle transitions to activate
+[velocity_smoother-16] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[collision_monitor-17] [INFO] [1798597492.761217292] [robot1.collision_monitor]: 
+[collision_monitor-17] 	collision_monitor lifecycle node launched. 
+[collision_monitor-17] 	Waiting on external lifecycle transitions to activate
+[collision_monitor-17] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[behavior_server-13] [INFO] [1798597492.776511885] [robot1.behavior_server]: 
+[behavior_server-13] 	behavior_server lifecycle node launched. 
+[behavior_server-13] 	Waiting on external lifecycle transitions to activate
+[behavior_server-13] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-19] [INFO] [1798597492.777839803] [robot1.lifecycle_manager_navigation]: Creating
+[bt_navigator-14] [INFO] [1798597492.780838645] [robot1.bt_navigator]: 
+[bt_navigator-14] 	bt_navigator lifecycle node launched. 
+[bt_navigator-14] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-14] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-19] [INFO] [1798597492.782084274] [robot1.lifecycle_manager_navigation]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[route_server-12] [INFO] [1798597492.782242783] [robot1.route_server]: 
+[route_server-12] 	route_server lifecycle node launched. 
+[route_server-12] 	Waiting on external lifecycle transitions to activate
+[route_server-12] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-14] [INFO] [1798597492.783887239] [robot1.bt_navigator]: Creating
+[opennav_docking-18] [INFO] [1798597492.810050236] [robot1.docking_server]: 
+[opennav_docking-18] 	docking_server lifecycle node launched. 
+[opennav_docking-18] 	Waiting on external lifecycle transitions to activate
+[opennav_docking-18] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[opennav_docking-18] [INFO] [1798597492.810722265] [robot1.docking_server]: Creating docking_server
+[controller_server-9] [INFO] [1798597494.423445507] [robot1.controller_server]: Configuring controller interface
+[controller_server-9] [INFO] [1798597494.423486630] [robot1.controller_server]: getting progress checker plugins..
+[controller_server-9] [INFO] [1798597494.423609575] [robot1.controller_server]: getting goal checker plugins..
+[controller_server-9] [INFO] [1798597494.423663030] [robot1.controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-9] [INFO] [1798597494.423685281] [robot1.local_costmap.local_costmap]: Configuring
+[controller_server-9] [INFO] [1798597494.454528260] [robot1.local_costmap.local_costmap]: Using plugin "voxel_layer"
+[controller_server-9] [INFO] [1798597494.462126967] [robot1.local_costmap.local_costmap]: Subscribed to Topics: scan virtual
+[controller_server-9] [INFO] [1798597494.500821264] [robot1.local_costmap.local_costmap]: Initialized plugin "voxel_layer"
+[controller_server-9] [INFO] [1798597494.500852559] [robot1.local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-9] [INFO] [1798597494.502085040] [robot1.local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[controller_server-9] [INFO] [1798597494.519806474] [robot1.controller_server]: Created progress_checker : progress_checker of type nav2_controller::PoseProgressChecker
+[controller_server-9] [INFO] [1798597494.519999485] [robot1.controller_server]: Controller Server has progress_checker  progress checkers available.
+[controller_server-9] [INFO] [1798597494.520262079] [robot1.controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-9] [INFO] [1798597494.520395558] [robot1.controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[controller_server-9] [INFO] [1798597494.521148880] [robot1.controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-9] [INFO] [1798597494.531071520] [robot1.controller_server]: Controller Server has FollowPath  controllers available.
+[controller_server-9] [INFO] [1798597495.299923206] [robot1.controller_server]: Activating
+[controller_server-9] [INFO] [1798597495.299962913] [robot1.local_costmap.local_costmap]: Activating
+[controller_server-9] [INFO] [1798597495.299969795] [robot1.local_costmap.local_costmap]: Checking transform
+[controller_server-9] [INFO] [1798597495.300043421] [robot1.local_costmap.local_costmap]: start
+[controller_server-9] [INFO] [1798597495.508114592] [robot1.controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-9] [INFO] [1798597495.508167320] [robot1.controller_server]: Creating bond (controller_server) to lifecycle manager.
+[smoother_server-10] [INFO] [1798597495.780430451] [robot1.smoother_server]: Configuring smoother server
+[smoother_server-10] [INFO] [1798597495.808476879] [robot1.smoother_server]: Created smoother : simple_smoother of type nav2_smoother::SimpleSmoother
+[smoother_server-10] [INFO] [1798597495.811621764] [robot1.smoother_server]: Smoother Server has simple_smoother  smoothers available.
+[smoother_server-10] [INFO] [1798597496.013659681] [robot1.smoother_server]: Activating
+[smoother_server-10] [INFO] [1798597496.013707388] [robot1.smoother_server]: Creating bond (smoother_server) to lifecycle manager.
+[planner_server-11] [INFO] [1798597496.296036905] [robot1.planner_server]: Configuring
+[planner_server-11] [INFO] [1798597496.296088182] [robot1.global_costmap.global_costmap]: Configuring
+[planner_server-11] [INFO] [1798597496.317084254] [robot1.global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-11] [INFO] [1798597496.324063618] [robot1.global_costmap.global_costmap]: Subscribing to the map topic (/robot1/map) with transient local durability
+[planner_server-11] [INFO] [1798597496.327406899] [robot1.global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-11] [INFO] [1798597496.327522448] [robot1.global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-11] [INFO] [1798597496.327718874] [robot1.global_costmap.global_costmap]: Subscribed to Topics: scan virtual
+[planner_server-11] [INFO] [1798597496.340676341] [robot1.global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-11] [INFO] [1798597496.340728051] [robot1.global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-11] [INFO] [1798597496.342309084] [robot1.global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-11] [INFO] [1798597496.377181534] [robot1.planner_server]: Created global planner plugin GridBased of type nav2_navfn_planner::NavfnPlanner
+[planner_server-11] [INFO] [1798597496.377216305] [robot1.planner_server]: Configuring plugin GridBased of type NavfnPlanner
+[planner_server-11] [INFO] [1798597496.377498137] [robot1.planner_server]: Planner Server has GridBased  planners available.
+[planner_server-11] [INFO] [1798597496.378846112] [robot1.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 114 X 78 at 0.050000 m/pix
+[planner_server-11] [INFO] [1798597496.496302289] [robot1.planner_server]: Activating
+[planner_server-11] [INFO] [1798597496.496342940] [robot1.global_costmap.global_costmap]: Activating
+[planner_server-11] [INFO] [1798597496.496350971] [robot1.global_costmap.global_costmap]: Checking transform
+[planner_server-11] [INFO] [1798597496.496371849] [robot1.global_costmap.global_costmap]: Timed out waiting for transform from base_link to map to become available, tf error: Lookup would require extrapolation at time 9.220000, but only time 10.120000 is in the buffer, when looking up transform from frame [base_link] to frame [map]
+[planner_server-11] [INFO] [1798597496.996528051] [robot1.global_costmap.global_costmap]: Timed out waiting for transform from base_link to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 9.720000 but the earliest data is at time 10.120000, when looking up transform from frame [base_link] to frame [map]
+[planner_server-11] [INFO] [1798597497.496544610] [robot1.global_costmap.global_costmap]: start
+[planner_server-11] [INFO] [1798597498.500585551] [robot1.planner_server]: Activating plugin GridBased of type NavfnPlanner
+[planner_server-11] [INFO] [1798597498.502351339] [robot1.planner_server]: Creating bond (planner_server) to lifecycle manager.
+[map_server-3] [INFO] [1798597498.613607324] [robot1.map_server]: Handling GetMap request
+[nav_starter-6] [INFO] [1798597498.728098914] [robot1.nav_starter]: [켜기][robot1] 길 찾기 지도에 맵이 들어감
+[route_server-12] [INFO] [1798597502.639738116] [robot1.route_server]: Configuring
+[route_server-12] [INFO] [1798597503.038275355] [robot1.route_server]: Created GraphFileLoader GeoJsonGraphFileLoader of type nav2_route::GeoJsonGraphFileLoader
+[route_server-12] [INFO] [1798597503.038322122] [robot1.route_server]: Configuring geojson graph file loader
+[route_server-12] [INFO] [1798597503.038328150] [robot1.route_server]: No graph file provided to load yet.
+[route_server-12] [INFO] [1798597503.042009850] [robot1.route_server]: Created edge cost function plugin DistanceScorer of type nav2_route::DistanceScorer
+[route_server-12] [INFO] [1798597503.042045336] [robot1.route_server]: Configuring distance scorer.
+[route_server-12] [INFO] [1798597503.042685701] [robot1.route_server]: Created edge cost function plugin DynamicEdgesScorer of type nav2_route::DynamicEdgesScorer
+[route_server-12] [INFO] [1798597503.042699314] [robot1.route_server]: Configuring adjust edges scorer.
+[route_server-12] [INFO] [1798597503.046499422] [robot1.route_server]: Created route operation AdjustSpeedLimit of type nav2_route::AdjustSpeedLimit
+[route_server-12] [INFO] [1798597503.046538234] [robot1.route_server]: Configuring Adjust speed limit operation.
+[route_server-12] [INFO] [1798597503.047185990] [robot1.route_server]: Created route operation ReroutingService of type nav2_route::ReroutingService
+[route_server-12] [INFO] [1798597503.047201779] [robot1.route_server]: Configuring Rerouting service operation.
+[route_server-12] [WARN] [1798597503.150338835] [robot1.route_server.rclcpp]: failed to send response to /robot1/route_server/change_state (timeout): client will not receive response, at /home/runner/conda-bld/bld/rattler-build_ros2-rmw-fastrtps-shared-cpp_h53a0733_1795174058/work/ros2-rmw-fastrtps-shared-cpp/src/work/src/rmw_response.cpp:153, at /home/runner/conda-bld/bld/rattler-build_ros2-rcl_h53a0733_1795174296/work/ros2-rcl/src/work/src/rcl/service.c:400
+[nav_starter-6] [WARN] [1798597509.601933048] [robot1.nav_starter]: [켜기][robot1] route_server 의 답을 놓침 -> 실제 상태를 보고 이어서 켬
+[route_server-12] [INFO] [1798597509.779927956] [robot1.route_server]: Activating
+[route_server-12] [INFO] [1798597509.779997791] [robot1.route_server]: Creating bond (route_server) to lifecycle manager.
+[behavior_server-13] [INFO] [1798597510.062363928] [robot1.behavior_server]: Configuring
+[behavior_server-13] [INFO] [1798597510.074730118] [robot1.behavior_server]: Creating behavior plugin spin of type nav2_behaviors::Spin
+[behavior_server-13] [INFO] [1798597510.076618424] [robot1.behavior_server]: Creating behavior plugin backup of type nav2_behaviors::BackUp
+[behavior_server-13] [INFO] [1798597510.078498811] [robot1.behavior_server]: Creating behavior plugin drive_on_heading of type nav2_behaviors::DriveOnHeading
+[behavior_server-13] [INFO] [1798597510.081221507] [robot1.behavior_server]: Creating behavior plugin assisted_teleop of type nav2_behaviors::AssistedTeleop
+[behavior_server-13] [INFO] [1798597510.083096235] [robot1.behavior_server]: Creating behavior plugin wait of type nav2_behaviors::Wait
+[behavior_server-13] [INFO] [1798597510.096030761] [robot1.behavior_server]: Configuring spin
+[behavior_server-13] [INFO] [1798597510.109431953] [robot1.behavior_server]: Configuring backup
+[behavior_server-13] [INFO] [1798597510.122557457] [robot1.behavior_server]: Configuring drive_on_heading
+[behavior_server-13] [INFO] [1798597510.134530437] [robot1.behavior_server]: Configuring assisted_teleop
+[behavior_server-13] [INFO] [1798597510.150429992] [robot1.behavior_server]: Configuring wait
+[behavior_server-13] [INFO] [1798597510.358504251] [robot1.behavior_server]: Activating
+[behavior_server-13] [INFO] [1798597510.358550986] [robot1.behavior_server]: Activating spin
+[behavior_server-13] [INFO] [1798597510.358559656] [robot1.behavior_server]: Activating backup
+[behavior_server-13] [INFO] [1798597510.358565153] [robot1.behavior_server]: Activating drive_on_heading
+[behavior_server-13] [INFO] [1798597510.358571863] [robot1.behavior_server]: Activating assisted_teleop
+[behavior_server-13] [INFO] [1798597510.358577152] [robot1.behavior_server]: Activating wait
+[behavior_server-13] [INFO] [1798597510.358584220] [robot1.behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[velocity_smoother-16] [INFO] [1798597510.637940273] [robot1.velocity_smoother]: Configuring velocity smoother
+[velocity_smoother-16] [INFO] [1798597510.836006480] [robot1.velocity_smoother]: Activating
+[velocity_smoother-16] [INFO] [1798597510.836065943] [robot1.velocity_smoother]: Creating bond (velocity_smoother) to lifecycle manager.
+[collision_monitor-17] [INFO] [1798597511.111474060] [robot1.collision_monitor]: Configuring
+[collision_monitor-17] [INFO] [1798597511.137398345] [collision_monitor]: [scan]: Creating Scan
+[collision_monitor-17] [INFO] [1798597511.150922329] [collision_monitor]: [FootprintApproach]: Creating Polygon
+[collision_monitor-17] [INFO] [1798597511.152842412] [collision_monitor]: [FootprintApproach]: Polygon points are not defined. Using dynamic subscription instead.
+[collision_monitor-17] [INFO] [1798597511.157533728] [collision_monitor]: [FootprintApproach]: Making footprint subscriber on local_costmap/published_footprint topic
+[collision_monitor-17] [INFO] [1798597511.372604874] [robot1.collision_monitor]: Activating
+[collision_monitor-17] [INFO] [1798597511.372651504] [robot1.collision_monitor]: Creating bond (collision_monitor) to lifecycle manager.
+[bt_navigator-14] [INFO] [1798597511.655949077] [robot1.bt_navigator]: Configuring
+[bt_navigator-14] [INFO] [1798597511.678484701] [robot1.bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[bt_navigator-14] [INFO] [1798597511.844955769] [robot1.bt_navigator]: Creating navigator id navigate_through_poses of type nav2_bt_navigator::NavigateThroughPosesNavigator
+[bt_navigator-14] [INFO] [1798597512.095498788] [robot1.bt_navigator]: Activating
+[bt_navigator-14] [INFO] [1798597512.274539609] [robot1.bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[waypoint_follower-15] [INFO] [1798597512.563674095] [robot1.waypoint_follower]: Configuring
+[waypoint_follower-15] [INFO] [1798597512.620957462] [robot1.waypoint_follower]: Created waypoint_task_executor : wait_at_waypoint of type nav2_waypoint_follower::WaitAtWaypoint
+[waypoint_follower-15] [INFO] [1798597512.820879463] [robot1.waypoint_follower]: Activating
+[waypoint_follower-15] [INFO] [1798597512.820909787] [robot1.waypoint_follower]: Creating bond (waypoint_follower) to lifecycle manager.
+[opennav_docking-18] [INFO] [1798597513.112989921] [robot1.docking_server]: Configuring docking_server
+[opennav_docking-18] [INFO] [1798597513.113053126] [robot1.docking_server]: Controller frequency set to 50.0000Hz
+[opennav_docking-18] [INFO] [1798597513.183130334] [robot1.docking_server]: Created charging dock plugin simple_charging_dock of type opennav_docking::SimpleChargingDock
+[opennav_docking-18] [WARN] [1798597513.194159824] [robot1.docking_server]: Dock database filepath nor dock parameters set. Docking actions can only be executed specifying the dock pose via the action request. Or update the dock database via the reload_database service.
+[opennav_docking-18] [INFO] [1798597513.194434382] [robot1.docking_server]: Docking Server has 1 dock types and 0 dock instances available.
+[tactical_search-8] [INFO] [1798597513.327737696] [robot1.tactical_search]: [B13][robot1] 준비됨 -> 동작 가능
+[opennav_docking-18] [INFO] [1798597513.387929098] [robot1.docking_server]: Activating docking_server
+[opennav_docking-18] [INFO] [1798597513.408360650] [robot1.docking_server]: Creating bond (docking_server) to lifecycle manager.
+[nav_starter-6] [INFO] [1798597513.514915438] [robot1.nav_starter]: [켜기][robot1] Nav2 켜짐
+[mission_manager-2] [INFO] [1798597515.539650635] [mission_manager]: [상태] STANDBY -> PATROL
+[bt_navigator-14] [INFO] [1798597515.836446904] [robot1.bt_navigator]: Begin navigating from current location (-0.18, -0.99) to (0.55, -1.50)
+[controller_server-9] [INFO] [1798597515.857699490] [robot1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-9] [WARN] [1798597515.857749100] [robot1.controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[controller_server-9] [WARN] [1798597515.857788462] [robot1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[controller_server-9] [INFO] [1798597526.208315763] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597526.236773137] [robot1.bt_navigator]: Goal succeeded
+[bt_navigator-14] [INFO] [1798597526.613516673] [robot1.bt_navigator]: Begin navigating from current location (0.51, -1.45) to (0.62, 0.55)
+[controller_server-9] [INFO] [1798597526.624575779] [robot1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-9] [INFO] [1798597548.424839174] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597548.453863939] [robot1.bt_navigator]: Goal succeeded
+[bt_navigator-14] [INFO] [1798597548.813358511] [robot1.bt_navigator]: Begin navigating from current location (0.60, 0.49) to (0.55, -1.50)
+[controller_server-9] [INFO] [1798597548.834225294] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597561.538818782] [mission_manager]: [B01][관제] 테러 상황 선포, 목표 (2.6, 1.0) -> 순찰을 멈추고 두 대 출동
+[mission_manager-2] [INFO] [1798597561.539071676] [mission_manager]: [B12][두 대] 목표에 가장 가까운 남은 방 -> A 으로 이동
+[mission_manager-2] [INFO] [1798597561.539216340] [mission_manager]: [B02][두 대] A 은 큰 방 -> 두 대 교차 진입
+[mission_manager-2] [INFO] [1798597561.539383767] [mission_manager]: [상태] PATROL -> STACK (A)
+[tactical_search-8] [INFO] [1798597561.614390475] [robot1.tactical_search]: [B01][robot1] 사건 발생 -> 순찰 때 본 곳을 지우고 처음부터 다시 확인
+[bt_navigator-14] [INFO] [1798597561.623820253] [robot1.bt_navigator]: Received goal preemption request
+[bt_navigator-14] [INFO] [1798597561.623982410] [robot1.bt_navigator]: Begin navigating from current location (0.38, -0.83) to (1.04, 0.08)
+[mission_manager-2] [INFO] [1798597574.215621022] [mission_manager]: [B14][라이다] 기존 맵에 없던 물체 N1 (1.9, 0.4), 크기 0.3 m -> 등록하고 카메라로 종류 확인
+[controller_server-9] [INFO] [1798597574.734422962] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597574.763763388] [robot1.bt_navigator]: Goal succeeded
+[mission_manager-2] [INFO] [1798597593.426828513] [mission_manager]: [B03][두 대] A 문밖 양옆에 도착 -> 진입 준비 끝
+[mission_manager-2] [INFO] [1798597593.427056282] [mission_manager]: [B04][robot1] 문에 더 가까움 -> 먼저 진입
+[mission_manager-2] [INFO] [1798597593.427201155] [mission_manager]: [상태] STACK -> CROSS_ENTRY (A)
+[controller_server-9] [INFO] [1798597593.635341674] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597594.231334466] [mission_manager]: [B05][robot2] 엇갈리는 점까지 0.62 m 차이, 부딪히지 않음 (robot1 출발 0.8초 뒤) -> 반대쪽으로 교차 진입
+[mission_manager-2] [INFO] [1798597599.235512097] [mission_manager]: [B14][라이다] 기존 맵에 없던 물체 N2 (3.4, 3.2), 크기 0.2 m -> 등록하고 카메라로 종류 확인
+[controller_server-9] [INFO] [1798597600.685619414] [robot1.controller_server]: Reached the goal!
+[mission_manager-2] [INFO] [1798597601.029481173] [mission_manager]: [B06][두 대] 두 대 모두 문을 지나 자기 쪽 구석을 봄 -> 도착한 로봇부터 수색, 서로 다른 쪽을 봄
+[mission_manager-2] [INFO] [1798597601.030381618] [mission_manager]: [상태] CROSS_ENTRY -> SWEEP (A)
+[tactical_search-8] [INFO] [1798597601.459453871] [robot1.tactical_search]: [수색][robot1] A 확인 37% -> (2.5, 1.2) 에서 126도
+[bt_navigator-14] [INFO] [1798597601.461317998] [robot1.bt_navigator]: Begin navigating from current location (1.96, 0.83) to (2.58, 0.05)
+[controller_server-9] [INFO] [1798597601.472080146] [robot1.controller_server]: Received a goal, begin computing control effort.
+[tactical_search-8] [INFO] [1798597601.628192533] [robot1.tactical_search]: [B13][robot1] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추�� 양보
+[tactical_search-8] [INFO] [1798597601.631340403] [robot1.tactical_search]: [B07][robot1] 서 있는 동안 짝에게 양보 -> 아직 확인 안 된 132도 쪽을 봄
+[behavior_server-13] [INFO] [1798597601.631901343] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597601.631990761] [robot1.behavior_server]: Turning -2.11 for spin behavior.
+[bt_navigator-14] [ERROR] [1798597601.653819638] [robot1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-14] [INFO] [1798597601.653961736] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597601.654090359] [robot1.bt_navigator]: Goal canceled
+[controller_server-9] [INFO] [1798597601.672352308] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597601.672407054] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597603.235245798] [robot1.bt_navigator]: Begin navigating from current location (1.95, 0.83) to (2.58, 0.05)
+[controller_server-9] [INFO] [1798597603.246240901] [robot1.controller_server]: Received a goal, begin computing control effort.
+[behavior_server-13] [INFO] [1798597603.332314293] [robot1.behavior_server]: Canceling spin
+[behavior_server-13] [INFO] [1798597603.332647684] [robot1.behavior_server]: [spin] [ActionServer] Client requested to cancel the goal. Cancelling.
+[tactical_search-8] [INFO] [1798597605.231859655] [robot1.tactical_search]: [B13][robot1] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[controller_server-9] [INFO] [1798597605.246744621] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597605.246816534] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597605.249965781] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597605.250145543] [robot1.bt_navigator]: Goal canceled
+[mission_manager-2] [INFO] [1798597605.312188928] [mission_manager]: [발견][robot2] box #2 (3.4, 3.3), 신뢰도 0.86
+[mission_manager-2] [INFO] [1798597605.431314333] [mission_manager]: [B15][카메라] N2 는 box #2 -> 장애물로 표시하고 돌아감
+[tactical_search-8] [INFO] [1798597606.839997006] [robot1.tactical_search]: [B07][robot1] 서 있는 동안 짝이 길을 막음 -> 아직 확인 안 된 -180도 쪽을 봄
+[behavior_server-13] [INFO] [1798597606.840634892] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597606.840718201] [robot1.behavior_server]: Turning 1.44 for spin behavior.
+[bt_navigator-14] [INFO] [1798597607.630333916] [robot1.bt_navigator]: Begin navigating from current location (1.94, 0.73) to (2.58, 0.05)
+[behavior_server-13] [INFO] [1798597607.640850053] [robot1.behavior_server]: Canceling spin
+[behavior_server-13] [INFO] [1798597607.640956077] [robot1.behavior_server]: [spin] [ActionServer] Client requested to cancel the goal. Cancelling.
+[controller_server-9] [INFO] [1798597607.651299296] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597612.431683681] [mission_manager]: [B07][robot2] 한 자리 확인 끝 -> 짝이 안 보는 쪽으로 이동
+[controller_server-9] [INFO] [1798597619.401633945] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597619.430748702] [robot1.bt_navigator]: Goal succeeded
+[mission_manager-2] [INFO] [1798597619.632751732] [mission_manager]: [B07][robot1] 한 자리 확인 끝 -> 짝이 안 보는 쪽으로 이동
+[tactical_search-8] [INFO] [1798597619.853226405] [robot1.tactical_search]: [수색][robot1] A 확인 91% -> (2.5, 1.1) 에서 -123도
+[behavior_server-13] [INFO] [1798597619.855235971] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597619.855322653] [robot1.behavior_server]: Turning 1.88 for spin behavior.
+[mission_manager-2] [INFO] [1798597621.532373416] [mission_manager]: [발견][robot1] bag #1 (1.8, 0.3), 신뢰도 0.89
+[mission_manager-2] [INFO] [1798597621.630276574] [mission_manager]: [B15][카메라] N1 는 폭탄 또는 가방 #1 -> 두 방향 확인 대상, 가까이 가지 않음
+[behavior_server-13] [INFO] [1798597621.955658649] [robot1.behavior_server]: spin completed successfully
+[mission_manager-2] [INFO] [1798597622.235868341] [mission_manager]: [B07][robot1] 한 자리 확인 끝 -> 짝이 안 보는 쪽으로 이동
+[tactical_search-8] [INFO] [1798597622.463347765] [robot1.tactical_search]: [수색][robot1] A 에서 더 볼 곳 없음 (확인 98%)
+[mission_manager-2] [INFO] [1798597622.627482368] [mission_manager]: [B07][robot1] 더 볼 곳 없음 -> robot2 의 등 뒤를 봐 줌
+[mission_manager-2] [INFO] [1798597623.226506031] [mission_manager]: [B07][robot2] 한 자리 확인 끝 -> 짝이 안 보는 쪽으로 이동
+[tactical_search-8] [INFO] [1798597623.256322786] [robot1.tactical_search]: [수색][robot1] A 에서 더 볼 곳 없음 (확인 98%)
+[mission_manager-2] [INFO] [1798597623.429351597] [mission_manager]: [B07][robot1] 더 볼 곳 없음 -> robot2 의 등 뒤를 봐 줌
+[mission_manager-2] [INFO] [1798597624.230242977] [mission_manager]: [B07][robot2] 더 볼 곳 없음 -> robot1 의 등 뒤를 봐 줌
+[mission_manager-2] [INFO] [1798597624.230436884] [mission_manager]: [B11][두 대] A 에서 더 볼 곳이 없음 -> 방 수색 끝
+[mission_manager-2] [INFO] [1798597624.230635141] [mission_manager]: [B10][robot1] bag #1 를 한 방향에서만 봄 -> 다른 방향에서 다시 확인
+[mission_manager-2] [INFO] [1798597624.230818824] [mission_manager]: [상태] SWEEP -> VERIFY (A)
+[tactical_search-8] [INFO] [1798597624.238169455] [robot1.tactical_search]: [B07][robot1] 서 있는 동안 미확인 쪽 주시 -> 아직 확인 안 된 123도 쪽을 봄
+[behavior_server-13] [INFO] [1798597624.241506009] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597624.241576000] [robot1.behavior_server]: Turning -2.09 for spin behavior.
+[behavior_server-13] [INFO] [1798597624.341678189] [robot1.behavior_server]: Canceling spin
+[behavior_server-13] [INFO] [1798597624.341822794] [robot1.behavior_server]: [spin] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597624.437230496] [robot1.bt_navigator]: Begin navigating from current location (2.51, 0.07) to (3.28, 0.08)
+[controller_server-9] [INFO] [1798597624.448603102] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597632.030271502] [mission_manager]: [B10][robot1] bag #1 를 두 방향에서 확인 -> 확정해 보고, 가까이 가지 않음
+[mission_manager-2] [INFO] [1798597632.036949573] [mission_manager]: [B12][두 대] 목표에 가장 가까운 남은 방 -> A1 으로 이동
+[mission_manager-2] [INFO] [1798597632.037222447] [mission_manager]: [B02][두 대] A1 은 작은 방 -> 한 대 진입 + 한 대 문밖 경계
+[mission_manager-2] [INFO] [1798597632.037531519] [mission_manager]: [상태] VERIFY -> SMALL_STACK (A1)
+[controller_server-9] [INFO] [1798597632.049344263] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597632.049381758] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597632.049798446] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597632.050350601] [robot1.bt_navigator]: Goal canceled
+[bt_navigator-14] [INFO] [1798597632.236207493] [robot1.bt_navigator]: Begin navigating from current location (3.20, 0.07) to (3.21, -1.25)
+[controller_server-9] [INFO] [1798597632.257100240] [robot1.controller_server]: Received a goal, begin computing control effort.
+[bt_navigator-14] [WARN] [1798597644.506887758] [robot1.bt_navigator_navigate_to_pose_rclcpp_node]: Timed out while waiting for action server to acknowledge goal request for compute_path_to_pose
+[controller_server-9] [INFO] [1798597644.510072117] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597644.510129118] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [WARN] [1798597644.516516487] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-14] [ERROR] [1798597644.516924533] [robot1.bt_navigator]: Goal failed
+[tactical_search-8] [WARN] [1798597644.517935358] [robot1.tactical_search]: [B13][robot1] Nav2 이동 실패 -> 다시 시도 1/2
+[behavior_server-13] [INFO] [1798597644.612048702] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597644.612121629] [robot1.behavior_server]: Turning -0.27 for spin behavior.
+[behavior_server-13] [INFO] [1798597645.112494463] [robot1.behavior_server]: spin completed successfully
+[mission_manager-2] [INFO] [1798597645.409228909] [mission_manager]: [B03][두 대] A1 문밖 양옆에 도착 -> 진입 준비 끝
+[mission_manager-2] [INFO] [1798597645.409640578] [mission_manager]: [B04][robot1] 문에 더 가까움 -> 먼저 진입
+[mission_manager-2] [INFO] [1798597645.409951842] [mission_manager]: [상태] SMALL_STACK -> SMALL_ENTRY (A1)
+[mission_manager-2] [INFO] [1798597645.410271435] [mission_manager]: [B02][robot2] 작은 방은 통로가 좁음 -> 문밖에서 확인 안 된 문 안쪽을 지켜봄
+[bt_navigator-14] [INFO] [1798597645.630725209] [robot1.bt_navigator]: Begin navigating from current location (3.16, -1.20) to (3.99, -1.91)
+[controller_server-9] [INFO] [1798597645.633595434] [robot1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-9] [INFO] [1798597660.883892235] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597660.911899718] [robot1.bt_navigator]: Goal succeeded
+[behavior_server-13] [INFO] [1798597661.413984241] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597661.414058998] [robot1.behavior_server]: Turning -2.53 for spin behavior.
+[behavior_server-13] [INFO] [1798597664.114393635] [robot1.behavior_server]: spin completed successfully
+[tactical_search-8] [INFO] [1798597664.635846358] [robot1.tactical_search]: [수색][robot1] A1 확인 41% -> (0.9, 2.1) 에서 -90도
+[bt_navigator-14] [INFO] [1798597664.638459571] [robot1.bt_navigator]: Begin navigating from current location (3.87, -1.95) to (4.15, -0.95)
+[controller_server-9] [INFO] [1798597664.644629385] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597672.247366117] [mission_manager]: [B14][라이다] 기존 맵에 없던 물체 N3 (0.7, 0.4), 크기 0.2 m -> 등록하고 카메라로 종류 확인
+[controller_server-9] [INFO] [1798597677.595160165] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597677.618951362] [robot1.bt_navigator]: Goal succeeded
+[tactical_search-8] [INFO] [1798597678.077035868] [robot1.tactical_search]: [수색][robot1] A1 확인 76% -> (1.0, 1.7) 에서 -135도
+[bt_navigator-14] [INFO] [1798597678.078369294] [robot1.bt_navigator]: Begin navigating from current location (4.20, -1.00) to (4.06, -0.55)
+[controller_server-9] [INFO] [1798597678.083455676] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597678.272317668] [mission_manager]: [발견][robot1] hostage #3 (0.7, 0.3), 신뢰도 0.76
+[mission_manager-2] [INFO] [1798597678.453440214] [mission_manager]: [B15][카메라] N3 는 hostage #3 -> 위치 보고, 작은 방이면 합류
+[mission_manager-2] [INFO] [1798597678.453881269] [mission_manager]: [B08][robot1] A1 안에서 hostage #3 발견 -> robot2 도 들어와 합류
+[mission_manager-2] [INFO] [1798597678.454156723] [mission_manager]: [상태] SMALL_ENTRY -> JOIN (A1)
+[bt_navigator-14] [ERROR] [1798597678.479838104] [robot1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-14] [INFO] [1798597678.480582293] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597678.481108799] [robot1.bt_navigator]: Goal canceled
+[controller_server-9] [INFO] [1798597678.483727621] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597678.483807216] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597678.666781508] [robot1.bt_navigator]: Begin navigating from current location (4.21, -1.00) to (4.06, -0.65)
+[bt_navigator-14] [WARN] [1798597678.672985773] [robot1.bt_navigator_navigate_to_pose_rclcpp_node]: Timed out while waiting for action server to acknowledge goal request for compute_path_to_pose
+[bt_navigator-14] [WARN] [1798597678.677224054] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-14] [ERROR] [1798597678.677605775] [robot1.bt_navigator]: Goal failed
+[tactical_search-8] [WARN] [1798597678.679271963] [robot1.tactical_search]: [B13][robot1] Nav2 이동 실패 -> 다시 시도 1/2
+[bt_navigator-14] [INFO] [1798597679.859327918] [robot1.bt_navigator]: Begin navigating from current location (4.21, -0.99) to (4.06, -0.65)
+[controller_server-9] [INFO] [1798597679.870398399] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597682.251637464] [mission_manager]: [B08][robot2] robot1 이 문 앞을 비움 -> 안으로 들어가 robot1 이 못 보는 쪽을 확인
+[mission_manager-2] [INFO] [1798597682.260438603] [mission_manager]: [B14][라이다] 기존 맵에 없던 물체 N4 (0.4, 0.3), 크기 0.2 m -> 등록하고 카메라로 종류 확인
+[controller_server-9] [INFO] [1798597684.370579135] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597684.399756245] [robot1.bt_navigator]: Goal succeeded
+[mission_manager-2] [INFO] [1798597684.570910162] [mission_manager]: [발견][robot1] terrorist #4 (0.2, 0.2), 신뢰도 0.80
+[mission_manager-2] [INFO] [1798597684.648409283] [mission_manager]: [B15][카메라] N4 는 terrorist #4 -> 위치 보고, 작은 방이면 합류
+[tactical_search-8] [INFO] [1798597685.056733252] [robot1.tactical_search]: [B07][robot1] 서 있는 동안 대상 관찰 끝 -> 아직 확인 안 된 -123도 쪽을 봄
+[behavior_server-13] [INFO] [1798597685.060465669] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597685.060559134] [robot1.behavior_server]: Turning -0.46 for spin behavior.
+[mission_manager-2] [INFO] [1798597685.255989661] [mission_manager]: [B14][라이다] 기존 맵에 없던 물체 N5 (0.3, 0.7), 크기 0.4 m -> 등록하고 카메라로 종류 확인
+[mission_manager-2] [INFO] [1798597685.455001200] [mission_manager]: [발견][robot1] bomb #5 (0.2, 0.7), 신뢰도 0.81
+[mission_manager-2] [INFO] [1798597685.647142398] [mission_manager]: [B15][카메라] N5 는 폭탄 또는 가방 #5 -> 두 방향 확인 대상, 가까이 가지 않음
+[behavior_server-13] [INFO] [1798597685.760948748] [robot1.behavior_server]: spin completed successfully
+[mission_manager-2] [INFO] [1798597697.463181740] [mission_manager]: [B09][두 대] robot1 이 10초 넘게 지켜보고 robot2 가 사각지대를 봄 -> 사진과 위치를 보고하고 남은 곳을 함께 수색
+[mission_manager-2] [INFO] [1798597697.463506437] [mission_manager]: [상태] JOIN -> SWEEP (A1)
+[mission_manager-2] [INFO] [1798597697.654176772] [mission_manager]: [B07][robot2] 한 자리 확인 끝 -> 짝이 안 보는 쪽으로 이동
+[tactical_search-8] [INFO] [1798597697.884476746] [robot1.tactical_search]: [수색][robot1] A1 확인 85% -> (0.4, 1.3) 에서 -84도
+[bt_navigator-14] [INFO] [1798597697.887490040] [robot1.bt_navigator]: Begin navigating from current location (4.06, -0.73) to (4.62, -0.17)
+[controller_server-9] [INFO] [1798597697.898456022] [robot1.controller_server]: Received a goal, begin computing control effort.
+[mission_manager-2] [INFO] [1798597698.647243032] [mission_manager]: [B07][robot2] 더 볼 곳 없음 -> 찾은 테러범을 지켜봄
+[controller_server-9] [INFO] [1798597708.448687403] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597708.477903883] [robot1.bt_navigator]: Goal succeeded
+[mission_manager-2] [INFO] [1798597708.875633602] [mission_manager]: [B07][robot1] 한 자리 확인 끝 -> 짝이 안 보는 쪽으로 이동
+[tactical_search-8] [INFO] [1798597709.103044372] [robot1.tactical_search]: [수색][robot1] A1 에서 더 볼 곳 없음 (확인 94%)
+[mission_manager-2] [INFO] [1798597709.267330305] [mission_manager]: [B07][robot1] 더 볼 곳 없음 -> 찾은 테러범을 지켜봄
+[behavior_server-13] [INFO] [1798597709.283127544] [robot1.behavior_server]: Running spin
+[behavior_server-13] [INFO] [1798597709.283234109] [robot1.behavior_server]: Turning -0.28 for spin behavior.
+[behavior_server-13] [INFO] [1798597709.783618997] [robot1.behavior_server]: spin completed successfully
+[mission_manager-2] [INFO] [1798597719.266344553] [mission_manager]: [B07][robot2] 한 자리 확인 끝 -> 짝이 안 보는 쪽으로 이동
+[tactical_search-8] [INFO] [1798597719.479261154] [robot1.tactical_search]: [수색][robot1] A1 에서 더 볼 곳 없음 (확인 95%)
+[mission_manager-2] [INFO] [1798597719.666492133] [mission_manager]: [B07][robot1] 더 볼 곳 없음 -> 찾은 테러범을 지켜봄
+[mission_manager-2] [INFO] [1798597720.468321192] [mission_manager]: [B07][robot2] 더 볼 곳 없음 -> 찾은 테러범을 지켜봄
+[mission_manager-2] [INFO] [1798597720.468547961] [mission_manager]: [B11][두 대] A1 에서 더 볼 곳이 없음 -> 방 수색 끝
+[mission_manager-2] [INFO] [1798597720.469126586] [mission_manager]: [B10][robot1] bomb #5 를 한 방향에서만 봄 -> 다른 방향에서 다시 확인
+[mission_manager-2] [INFO] [1798597720.469369351] [mission_manager]: [상태] SWEEP -> VERIFY (A1)
+[bt_navigator-14] [INFO] [1798597720.675251893] [robot1.bt_navigator]: Begin navigating from current location (4.55, -0.16) to (4.72, -0.22)
+[controller_server-9] [INFO] [1798597720.688636234] [robot1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-9] [INFO] [1798597727.838912012] [robot1.controller_server]: Reached the goal!
+[controller_server-9] [INFO] [1798597727.850700413] [robot1.controller_server]: Received a goal, begin computing control effort.
+[controller_server-9] [INFO] [1798597727.850791843] [robot1.controller_server]: Reached the goal!
+[bt_navigator-14] [INFO] [1798597727.866269767] [robot1.bt_navigator]: Goal succeeded
+[bt_navigator-14] [INFO] [1798597730.498254581] [robot1.bt_navigator]: Begin navigating from current location (4.68, -0.19) to (4.24, 0.19)
+[controller_server-9] [INFO] [1798597730.519119217] [robot1.controller_server]: Received a goal, begin computing control effort.
+[tactical_search-8] [INFO] [1798597732.294960971] [robot1.tactical_search]: [B13][robot1] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[controller_server-9] [INFO] [1798597732.319459875] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597732.319531031] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597732.319970892] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597732.320336894] [robot1.bt_navigator]: Goal canceled
+[bt_navigator-14] [INFO] [1798597734.892263654] [robot1.bt_navigator]: Begin navigating from current location (4.67, -0.19) to (4.24, 0.19)
+[controller_server-9] [INFO] [1798597734.913684887] [robot1.controller_server]: Received a goal, begin computing control effort.
+[tactical_search-8] [INFO] [1798597735.090893628] [robot1.tactical_search]: [B13][robot1] 이대로 가면 짝과 15 cm 안으로 붙음 -> 멈추고 양보
+[bt_navigator-14] [ERROR] [1798597735.113262032] [robot1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-14] [INFO] [1798597735.113397298] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597735.113654576] [robot1.bt_navigator]: Goal canceled
+[controller_server-9] [INFO] [1798597735.113850184] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597735.113887185] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597737.490695499] [robot1.bt_navigator]: Begin navigating from current location (4.67, -0.19) to (4.24, 0.19)
+[controller_server-9] [INFO] [1798597737.493318366] [robot1.controller_server]: Received a goal, begin computing control effort.
+[bt_navigator-14] [WARN] [1798597738.519491290] [robot1.bt_navigator_navigate_to_pose_rclcpp_node]: Timed out while waiting for action server to acknowledge goal request for follow_path
+[bt_navigator-14] [WARN] [1798597738.521028692] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[bt_navigator-14] [ERROR] [1798597738.521588491] [robot1.bt_navigator]: Goal failed
+[tactical_search-8] [WARN] [1798597738.525407859] [robot1.tactical_search]: [B13][robot1] Nav2 이동 실패 -> 다시 시도 1/2
+[bt_navigator-14] [INFO] [1798597739.695251658] [robot1.bt_navigator]: Begin navigating from current location (4.49, -0.10) to (4.24, 0.19)
+[mission_manager-2] [INFO] [1798597744.302655127] [mission_manager]: [B10][robot1] bomb #5 를 두 방향에서 확인 -> 확정해 보고, 가까이 가지 않음
+[mission_manager-2] [INFO] [1798597744.509130492] [mission_manager]: [B12][두 대] 남은 방이 없음 -> 임무 끝. 발견: bag 1, box 1, hostage 1, terrorist 1, bomb 1
+[mission_manager-2] [INFO] [1798597744.509458706] [mission_manager]: [상태] VERIFY -> REPORT (A1)
+[controller_server-9] [INFO] [1798597744.543540233] [robot1.controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-9] [INFO] [1798597744.543610073] [robot1.controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597744.543988967] [robot1.bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-14] [INFO] [1798597744.544594681] [robot1.bt_navigator]: Goal canceled
+[map_server-3] [INFO] [1798597750.301844571] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-3] [INFO] [1798597750.301934062] [robot1.map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[lifecycle_manager-5] [INFO] [1798597750.301897593] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-5] [INFO] [1798597750.301955994] [robot1.lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[controller_server-9] [INFO] [1798597750.301986108] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[controller_server-9] [INFO] [1798597750.302025343] [robot1.controller_server]: Running Nav2 LifecycleNode rcl preshutdown (controller_server)
+[controller_server-9] [INFO] [1798597750.302060672] [robot1.controller_server]: Deactivating
+[controller_server-9] [INFO] [1798597750.302071069] [robot1.controller_server]: Deactivating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-9] [INFO] [1798597750.302084032] [robot1.local_costmap.local_costmap]: Deactivating
+[smoother_server-10] [INFO] [1798597750.302008352] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[smoother_server-10] [INFO] [1798597750.302053986] [robot1.smoother_server]: Running Nav2 LifecycleNode rcl preshutdown (smoother_server)
+[smoother_server-10] [INFO] [1798597750.302130748] [robot1.smoother_server]: Deactivating
+[smoother_server-10] [INFO] [1798597750.302141696] [robot1.smoother_server]: Destroying bond (smoother_server) to lifecycle manager.
+[waypoint_follower-15] [INFO] [1798597750.302331126] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[waypoint_follower-15] [INFO] [1798597750.302401935] [robot1.waypoint_follower]: Running Nav2 LifecycleNode rcl preshutdown (waypoint_follower)
+[waypoint_follower-15] [INFO] [1798597750.302447351] [robot1.waypoint_follower]: Deactivating
+[waypoint_follower-15] [INFO] [1798597750.302459333] [robot1.waypoint_follower]: Destroying bond (waypoint_follower) to lifecycle manager.
+[lifecycle_manager-19] [INFO] [1798597750.302333151] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-19] [INFO] [1798597750.302390867] [robot1.lifecycle_manager_navigation]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_navigation)
+[bt_navigator-14] [INFO] [1798597750.302521955] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[bt_navigator-14] [INFO] [1798597750.302556492] [robot1.bt_navigator]: Running Nav2 LifecycleNode rcl preshutdown (bt_navigator)
+[bt_navigator-14] [INFO] [1798597750.302590298] [robot1.bt_navigator]: Deactivating
+[bt_navigator-14] [INFO] [1798597750.302604604] [robot1.bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[velocity_smoother-16] [INFO] [1798597750.302638094] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[velocity_smoother-16] [INFO] [1798597750.302686198] [robot1.velocity_smoother]: Running Nav2 LifecycleNode rcl preshutdown (velocity_smoother)
+[velocity_smoother-16] [INFO] [1798597750.302725400] [robot1.velocity_smoother]: Deactivating
+[velocity_smoother-16] [INFO] [1798597750.302735436] [robot1.velocity_smoother]: Destroying bond (velocity_smoother) to lifecycle manager.
+[opennav_docking-18] [INFO] [1798597750.302771952] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[opennav_docking-18] [INFO] [1798597750.302838270] [robot1.docking_server]: Running Nav2 LifecycleNode rcl preshutdown (docking_server)
+[opennav_docking-18] [INFO] [1798597750.302887428] [robot1.docking_server]: Deactivating docking_server
+[planner_server-11] [INFO] [1798597750.305780893] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[planner_server-11] [INFO] [1798597750.305893554] [robot1.planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-11] [INFO] [1798597750.305961606] [robot1.planner_server]: Deactivating
+[planner_server-11] [INFO] [1798597750.305983836] [robot1.global_costmap.global_costmap]: Deactivating
+[map_server-3] [INFO] [1798597750.306003286] [robot1.map_server]: Deactivating
+[map_server-3] [INFO] [1798597750.306020717] [robot1.map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-3] [INFO] [1798597750.324144137] [robot1.map_server]: Cleaning up
+[map_server-3] [INFO] [1798597750.324223408] [robot1.map_server]: Destroying bond (map_server) to lifecycle manager.
+[collision_monitor-17] [INFO] [1798597750.306086433] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[collision_monitor-17] [INFO] [1798597750.306143015] [robot1.collision_monitor]: Running Nav2 LifecycleNode rcl preshutdown (collision_monitor)
+[collision_monitor-17] [INFO] [1798597750.306192531] [robot1.collision_monitor]: Deactivating
+[collision_monitor-17] [INFO] [1798597750.306205029] [robot1.collision_monitor]: Destroying bond (collision_monitor) to lifecycle manager.
+[collision_monitor-17] [INFO] [1798597750.323509676] [robot1.collision_monitor]: Cleaning up
+[collision_monitor-17] [INFO] [1798597750.323540733] [collision_monitor]: [FootprintApproach]: Destroying Polygon
+[collision_monitor-17] [INFO] [1798597750.323548966] [collision_monitor]: [scan]: Destroying Scan
+[smoother_server-10] [INFO] [1798597750.312292498] [robot1.smoother_server]: Cleaning up
+[bt_navigator-14] [INFO] [1798597750.316091787] [robot1.bt_navigator]: Cleaning up
+[waypoint_follower-15] [INFO] [1798597750.316190335] [robot1.waypoint_follower]: Cleaning up
+[velocity_smoother-16] [INFO] [1798597750.320344777] [robot1.velocity_smoother]: Cleaning up
+[velocity_smoother-16] [INFO] [1798597750.320373924] [robot1.velocity_smoother]: Destroying bond (velocity_smoother) to lifecycle manager.
+[opennav_docking-18] [INFO] [1798597750.326652869] [robot1.docking_server]: Destroying bond (docking_server) to lifecycle manager.
+[behavior_server-13] [INFO] [1798597750.330394509] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[behavior_server-13] [INFO] [1798597750.330440000] [robot1.behavior_server]: Running Nav2 LifecycleNode rcl preshutdown (behavior_server)
+[behavior_server-13] [INFO] [1798597750.330482740] [robot1.behavior_server]: Deactivating
+[behavior_server-13] [INFO] [1798597750.330512514] [robot1.behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[amcl-4] [INFO] [1798597750.330665546] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[amcl-4] [INFO] [1798597750.330753799] [robot1.amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[amcl-4] [INFO] [1798597750.330821295] [robot1.amcl]: Deactivating
+[amcl-4] [INFO] [1798597750.330838279] [robot1.amcl]: Destroying bond (amcl) to lifecycle manager.
+[route_server-12] [INFO] [1798597750.330975479] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[route_server-12] [INFO] [1798597750.331028515] [robot1.route_server]: Running Nav2 LifecycleNode rcl preshutdown (route_server)
+[route_server-12] [INFO] [1798597750.331069305] [robot1.route_server]: Deactivating
+[route_server-12] [INFO] [1798597750.331078994] [robot1.route_server]: Destroying bond (route_server) to lifecycle manager.
+[opennav_docking-18] [INFO] [1798597750.340094888] [robot1.docking_server]: Cleaning up docking_server
+[behavior_server-13] [INFO] [1798597750.340693495] [robot1.behavior_server]: Cleaning up
+[route_server-12] [INFO] [1798597750.341214174] [robot1.route_server]: Cleaning up
+[amcl-4] [INFO] [1798597750.344473308] [robot1.amcl]: Cleaning up
+[collision_monitor-17] [INFO] [1798597750.361685030] [robot1.collision_monitor]: Destroying bond (collision_monitor) to lifecycle manager.
+[behavior_server-13] [INFO] [1798597750.367655492] [robot1.behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-5] [INFO] [1798597750.390855436] [robot1.lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[amcl-4] [INFO] [1798597750.427484505] [robot1.amcl]: Destroying bond (amcl) to lifecycle manager.
+[velocity_smoother-16] [INFO] [1798597750.453132508] [robot1.velocity_smoother]: Destroying
+[map_server-3] [INFO] [1798597750.485735586] [robot1.map_server]: Destroying
+[planner_server-11] [INFO] [1798597750.497075731] [robot1.planner_server]: Deactivating plugin GridBased of type NavfnPlanner
+[planner_server-11] [INFO] [1798597750.497107471] [robot1.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[controller_server-9] [INFO] [1798597750.501069995] [robot1.controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[planner_server-11] [INFO] [1798597750.507969199] [robot1.planner_server]: Cleaning up
+[controller_server-9] [INFO] [1798597750.512411541] [robot1.controller_server]: Cleaning up
+[controller_server-9] [INFO] [1798597750.512507190] [robot1.controller_server]: Cleaning up controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-9] [INFO] [1798597750.512545217] [robot1.local_costmap.local_costmap]: Cleaning up
+[lifecycle_manager-19] [INFO] [1798597750.513345501] [robot1.lifecycle_manager_navigation]: Destroying lifecycle_manager_navigation
+[smoother_server-10] [INFO] [1798597750.549078643] [robot1.smoother_server]: Destroying bond (smoother_server) to lifecycle manager.
+[smoother_server-10] [INFO] [1798597750.571915628] [robot1.smoother_server]: Destroying
+[collision_monitor-17] [INFO] [1798597750.630164846] [robot1.collision_monitor]: Destroying
+[amcl-4] [INFO] [1798597750.641096467] [robot1.amcl]: Destroying
+[opennav_docking-18] [INFO] [1798597750.667176770] [robot1.docking_server]: Destroying bond (docking_server) to lifecycle manager.
+[route_server-12] [INFO] [1798597750.735946538] [robot1.route_server]: Destroying bond (route_server) to lifecycle manager.
+[planner_server-11] [INFO] [1798597750.767116315] [robot1.global_costmap.global_costmap]: Cleaning up
+[waypoint_follower-15] [INFO] [1798597750.833889569] [robot1.waypoint_follower]: Destroying bond (waypoint_follower) to lifecycle manager.
+[INFO] [lifecycle_manager-5]: process has finished cleanly [pid 1454]
+[waypoint_follower-15] [INFO] [1798597750.885671074] [robot1.waypoint_follower]: Destroying
+[INFO] [nav_starter-6]: process has finished cleanly [pid 1458]
+[INFO] [lifecycle_manager-19]: process has finished cleanly [pid 1618]
+[INFO] [mission_manager-2]: process has finished cleanly [pid 1448]
+[INFO] [scan_filter-7]: process has finished cleanly [pid 1460]
+[opennav_docking-18] [INFO] [1798597751.183772932] [robot1.docking_server]: Destroying
+[INFO] [map_server-3]: process has finished cleanly [pid 1450]
+[INFO] [velocity_smoother-16]: process has finished cleanly [pid 1605]
+[route_server-12] [INFO] [1798597751.263350275] [robot1.route_server]: Destroying
+[planner_server-11] [INFO] [1798597751.280443614] [robot1.planner_server]: Cleaning up plugin GridBased of type NavfnPlanner
+[planner_server-11] [INFO] [1798597751.280545907] [robot1.planner_server]: Destroying plugin GridBased of type NavfnPlanner
+[INFO] [collision_monitor-17]: process has finished cleanly [pid 1607]
+[INFO] [smoother_server-10]: process has finished cleanly [pid 1585]
+[INFO] [amcl-4]: process has finished cleanly [pid 1452]
+[INFO] [map_compare-1]: process has finished cleanly [pid 1446]
+[INFO] [waypoint_follower-15]: process has finished cleanly [pid 1601]
+[behavior_server-13] [INFO] [1798597751.888248064] [robot1.behavior_server]: Destroying
+[controller_server-9] [INFO] [1798597751.916845212] [robot1.controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[INFO] [opennav_docking-18]: process has finished cleanly [pid 1611]
+[INFO] [route_server-12]: process has finished cleanly [pid 1589]
+[planner_server-11] [INFO] [1798597752.164127613] [robot1.planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[controller_server-9] [INFO] [1798597752.333431484] [robot1.local_costmap.local_costmap]: Destroying
+[planner_server-11] [INFO] [1798597752.394823076] [robot1.global_costmap.global_costmap]: Destroying
+[INFO] [tactical_search-8]: process has finished cleanly [pid 1462]
+[INFO] [behavior_server-13]: process has finished cleanly [pid 1592]
+[controller_server-9] [INFO] [1798597752.743955791] [robot1.controller_server]: Destroying
+[planner_server-11] [INFO] [1798597752.772994634] [robot1.planner_server]: Destroying
+[bt_navigator-14] [INFO] [1798597753.183969542] [robot1.bt_navigator]: Completed Cleaning up
+[bt_navigator-14] [INFO] [1798597753.184164594] [robot1.bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[INFO] [controller_server-9]: process has finished cleanly [pid 1583]
+[INFO] [planner_server-11]: process has finished cleanly [pid 1587]
+[bt_navigator-14] [INFO] [1798597753.280790318] [robot1.bt_navigator]: Destroying

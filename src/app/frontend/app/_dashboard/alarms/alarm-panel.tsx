@@ -7,16 +7,15 @@ const responseSteps = [
   "공항 특수부대(S.W.A.T) 상황 전파",
 ];
 
-export function AlarmPanel({ alarm, onAcknowledge, onDispatch }: {
+export function AlarmPanel({ alarm, onAcknowledge }: {
   alarm: PsimState["alarm"];
   onAcknowledge: () => void;
-  onDispatch: () => void;
 }) {
   const tone = alarm ? alarm.acknowledged ? "caution" : "danger" : "success";
   const status = alarm ? alarm.acknowledged ? "대응 중" : "긴급 대응" : "대기";
   const summary = alarm
     ? `[경보] ${formatTime(alarm.timestamp)} · ${devices[alarm.source].name} · ${alarm.message}`
-    : "활성 경보가 없습니다. 전 구역 정상 감시 중입니다.";
+    : "현재 수신된 활성 경보가 없습니다.";
 
   return (
     <Panel>
@@ -39,9 +38,6 @@ export function AlarmPanel({ alarm, onAcknowledge, onDispatch }: {
               <button type="button" disabled={alarm.acknowledged} onClick={onAcknowledge}
                 className="flex-1 rounded-xs bg-red-700 px-2.5 py-1.25 hover:bg-red-800 disabled:bg-slate-200 disabled:text-slate-600">
                 {alarm.acknowledged ? "인지 완료 (ACK)" : "경보 인지 (ACK)"}
-              </button>
-              <button type="button" className="rounded-xs bg-sky-700 px-2.5 py-1.25 hover:bg-sky-800" onClick={onDispatch}>
-                AMR 투입
               </button>
             </div>
           </div>
