@@ -7,19 +7,23 @@ import uuid
 TRACKING, OCCLUDED, LOST = 0, 1, 2
 
 def stamp(ns):
+    """나노초 정수 시각을 ROS 호환 sec/nanosec 구조로 변환한다."""
     sec, nano = divmod(int(ns), 1_000_000_000)
     return {"sec": sec, "nanosec": nano}
 
 def point(xy):
+    """지도 평면 좌표를 x, y, z=0.0 구조로 변환한다."""
     return {"x": float(xy[0]), "y": float(xy[1]), "z": 0.0}
 
 @dataclass(frozen=True)
 class Track:
+    """단일 카메라의 추적 결과: ID, 픽셀 Bounding Box, 검출 신뢰도."""
     ident: int
     box: tuple
     confidence: float
 
 def valid_box(box):
+    """유한한 좌표이며 폭과 높이가 양수인 Bounding Box인지 확인한다."""
     return (len(box) == 4 and all(math.isfinite(v) for v in box)
             and box[0] < box[2] and box[1] < box[3])
 
@@ -46,6 +50,7 @@ def nearest_track(tracks, objects):
 class Session:
     """One selection per situation; never automatically switches an ID."""
     def __init__(self, lost_seconds=1., stale_seconds=.5, path_limit=300):
+        """상황의 상태, 제한된 경로 저장소, 종료 요청 캐시를 초기화한다."""
         if not 0 < stale_seconds <= lost_seconds or path_limit < 1:
             raise ValueError("invalid timeout/path limit")
         self.lost_seconds, self.stale_seconds = lost_seconds, stale_seconds
@@ -64,6 +69,7 @@ class Session:
 
     def consider(self, tracks, objects, now, ns):
         """Select once on the first object-detection frame of an idle episode."""
+        # 활성 상황이 존재하면 새 상황의 후보를 지정하지 않는다.
         if self.active is not None:
             return None
         if not objects:
@@ -78,6 +84,7 @@ class Session:
         return None
 
     def start(self, track_id, now, ns, confidence=1.):
+        """활성 상황이 없을 때 새 상황 ID를 생성하고 이전 좌표 및 경로를 초기화한다."""
         if self.active is not None:
             return False
         ident = uuid.uuid4().int & ((1 << 53) - 1)
@@ -94,8 +101,10 @@ class Session:
         return True
 
     def update(self, now, ns, track_id, xy=None, observed=False):
+        """관측 유효성, 추적 유실 및 마지막 유효 좌표와 경로를 갱신한다."""
         if self.active is None:
             return
+        # 관측 실패 프레임의 좌표를 유효 위치로 재사용하지 않는다.
         self.valid = False
         self.observed = False
         if self.lost or track_id != self.active[1] or not observed:
@@ -115,8 +124,10 @@ class Session:
                                   "point": point(self.position)})
 
     def snapshot(self, now, ns):
+        """현재 상태를 ROS 통신 형식의 스냅샷으로 구성한다."""
         tracks = []
         if self.active is not None:
+            # 상태와 좌표 유효성은 별개이며 유실 뒤에도 상황 ID는 유지된다.
             gap = now - self.last_mono
             if gap >= self.lost_seconds:
                 self.lost = True
@@ -129,6 +140,7 @@ class Session:
         return {"header": {"stamp": stamp(ns), "frame_id": "map"}, "tracks": tracks}
 
     def end(self, situation_id):
+        """일치하는 활성 상황만 종료하고 경로를 비운다."""
         if self.active is None or self.active[0] != situation_id:
             return False, "unknown or inactive situation"
         self.active, self.valid = None, False
@@ -136,6 +148,7 @@ class Session:
         return True, "situation ended"
 
     def request(self, payload):
+        """종료 요청의 형식·ID를 검증하고 기존 요청에 대한 응답을 재사용한다."""
         if not isinstance(payload, dict):
             return None
         rid, sid = payload.get("request_id"), payload.get("situation_id")
@@ -147,6 +160,7 @@ class Session:
             return None
         if type(sid) is not int or not 0 <= sid < 2**53:
             return None
+        # 동일 요청 재전송 시 기존 응답을 반환하여 종료 처리의 중복 실행을 막는다.
         if rid in self.cache:
             existing = self.cache[rid]
             if existing["situation_id"] == sid:

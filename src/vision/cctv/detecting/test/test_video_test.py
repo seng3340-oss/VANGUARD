@@ -2,7 +2,7 @@ import io
 import json
 import unittest
 from detecting.core import Track
-from detecting.video_test import run_video
+from detecting.video_test import run_video, make_parser
 
 
 class MockVision:
@@ -61,6 +61,34 @@ class VideoReplayTests(unittest.TestCase):
         self.assertEqual(summary["valid_position_frames"], 2)
         self.assertEqual(records[0]["detection"]["tracks"][0]["position"], {"x":1., "y":2., "z":0.})
         self.assertEqual(len(vision.frames), 1)
+
+    def test_map_display_report_matches_valid_position(self):
+        vision = MockVision([([self.a], self.obj_a)], coordinates=True)
+        vision.map_display = dict(source="OBSERVED", region="VALID",
+                                  x=1., y=2., valid=True)
+        report = io.StringIO()
+        summary = run_video(vision, 25., report, log=lambda _: None)
+        record = json.loads(report.getvalue())
+        self.assertEqual(record["map_display"], vision.map_display)
+        self.assertTrue(record["position_valid"])
+        self.assertEqual(summary["valid_position_frames"],1)
+
+    def test_invalid_display_does_not_add_position(self):
+        vision = MockVision([([self.a], self.obj_a)])
+        vision.map_display = dict(source="INVALID", region="INVALID",
+                                  x=None, y=None, valid=False)
+        report = io.StringIO()
+        summary = run_video(vision, 25., report, log=lambda _: None)
+        record = json.loads(report.getvalue())
+        self.assertFalse(record["position_valid"])
+        self.assertFalse(record["map_display"]["valid"])
+        self.assertEqual(summary["valid_position_frames"],0)
+
+    def test_full_map_cli_preserves_legacy_command(self):
+        parser=make_parser()
+        args=["--video","a.mp4","--person-model","p.pt","--handgun-model","h.pt"]
+        self.assertFalse(parser.parse_args(args).full_map)
+        self.assertTrue(parser.parse_args(args+["--full-map"]).full_map)
 
     def test_bad_fps_and_empty_video(self):
         with self.assertRaises(ValueError):

@@ -5,6 +5,7 @@
   <maintainer email="maintainer@example.com">VANGUARD CCTV team</maintainer>
   <license>LicenseRef-Project-Internal</license>
   <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>rclpy</exec_depend><exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend><exec_depend>geometry_msgs</exec_depend>
   

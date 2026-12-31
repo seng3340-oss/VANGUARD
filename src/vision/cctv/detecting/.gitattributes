@@ -1,0 +1,2 @@
+assets/models/crowdhuman_v2_e50/weights/best.pt filter=lfs diff=lfs merge=lfs -text
+assets/models/handgun_v1_yolo11s_e50/weights/best.pt filter=lfs diff=lfs merge=lfs -text
