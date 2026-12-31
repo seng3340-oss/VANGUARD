@@ -30,7 +30,7 @@ uv run fastapi dev
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-select vanguard_interface
+colcon build --packages-up-to vanguard_interface
 source install/setup.bash
 
 cd src/app/backend
@@ -79,7 +79,7 @@ HTTP `200` 응답 본문의 `success`로 CCTV의 처리 결과를 확인합니�
 ```bash
 # 저장소 루트에서 실행합니다.
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-select vanguard_interface
+colcon build --packages-up-to vanguard_interface
 source install/setup.bash
 
 # 현재 CCTV 통합 노드의 로컬 테스트 설정입니다.

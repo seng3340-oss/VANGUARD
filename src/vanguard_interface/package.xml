@@ -2,7 +2,7 @@
 <package format="3">
   <name>vanguard_interface</name>
   <version>0.1.0</version>
-  <description>터틀봇 데이터, CCTV 영상, AMR 작업 상태 구독을 제공한다.</description>
+  <description>터틀봇 데이터, CCTV 영상, AMR 상태 구독과 AMR 명령 발행을 제공한다.</description>
   <maintainer email="lee@todo.todo">Lee</maintainer>
   <license>TODO: License declaration</license>
 
@@ -13,6 +13,8 @@
 
   <!-- AMR 작업 상태는 표준 문자열 토픽으로 전달된다. -->
   <exec_depend>std_msgs</exec_depend>
+  <!-- AMR 팀에서 제공하는 명령 토픽과 JSON 요청·응답 클라이언트를 사용한다. -->
+  <exec_depend>swat_interfaces</exec_depend>
   <!-- FastAPI의 ROS 관제 노드에서 표준 메시지 필드를 변환한다. -->
   <exec_depend>rosidl_runtime_py</exec_depend>
 
