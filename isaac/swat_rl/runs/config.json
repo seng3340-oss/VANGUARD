@@ -1,0 +1,72 @@
+{
+ "phys": {
+  "v_max": 0.26,
+  "w_max": 1.0,
+  "accel": [
+   0.85,
+   1.15
+  ],
+  "decel": [
+   0.85,
+   1.35
+  ],
+  "ang_accel": [
+   8.0,
+   13.0
+  ],
+  "delay": [
+   0.07,
+   0.2
+  ],
+  "drop_rate": [
+   0.0,
+   0.03
+  ],
+  "drop_len": [
+   0.2,
+   0.4
+  ],
+  "speed_gain": [
+   0.94,
+   1.02
+  ],
+  "turn_gain": [
+   0.94,
+   1.04
+  ],
+  "loc_xy": 0.04,
+  "loc_yaw": 0.03490658503988659,
+  "comm_delay": [
+   0.0,
+   0.5
+  ],
+  "wall_shift": 0.03
+ },
+ "reward": {
+  "area": 1.0,
+  "time": 0.04,
+  "expose": 0.25,
+  "cover": 0.03,
+  "alone": 0.5,
+  "stop": 0.04,
+  "near": 0.5,
+  "hit": 4.0,
+  "idle": 0.05,
+  "same": 0.1,
+  "back": 0.08,
+  "obj": 1.0,
+  "person": 1.5,
+  "big_done": 3.0,
+  "watch": 0.5,
+  "joint": 0.5,
+  "done": 6.0
+ },
+ "args": {
+  "name": "p1",
+  "iters": 500,
+  "seed": 0,
+  "envs": 1024,
+  "init": "runs/start.pt",
+  "every": 20
+ }
+}
