@@ -1,9 +1,11 @@
 """판단에 쓰는 숫자. 값을 바꿀 때는 이 파일만 고친다."""
 
-OBJECT_CLASSES = ("terrorist", "hostage", "bomb", "dangerous_item", "box")
+CLASSES = ("terrorist", "hostage", "gun", "bomb", "box", "hazard")  # 팀 클래스 표. 순서가 클래스 번호(0~5)
+OBJECT_CLASSES = tuple(name for name in CLASSES if name != "gun")  # 1차 모델이 찾는 것. 총은 2차 모델이 찾음
 GUN_OWNER = "terrorist"  # 이 물체를 찾았을 때만 총을 확인한다
 
 MIN_SCORE = 0.35      # AI 점수가 이보다 낮은 상자는 버림
+FIRST_SCORE = {"hazard": 0.85}  # 처음 확정할 때만 쓰는 높은 기준. 로봇 충전기를 검은 가방으로 잘못 봐서 둠
 HINT_SCORE = 0.1      # 총은 이 점수까지 받아서, 이미 찾은 총을 따라갈 때만 씀
 IMAGE_SIZE = 960      # AI 입력 크기. 학습할 때와 같아야 함
 

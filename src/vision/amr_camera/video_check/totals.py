@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from amr_camera.pipeline import Alert, FrameResult, GunState
 from amr_camera.settings import FORGET_AFTER, GUN_OWNER, OBJECT_CLASSES
 
-NAMES = {"terrorist": "테러리스트", "hostage": "인질", "bomb": "폭탄", "dangerous_item": "검은 가방", "box": "박스",
+NAMES = {"terrorist": "테러리스트", "hostage": "인질", "bomb": "폭탄", "hazard": "위험물품", "box": "박스",
          "gun": "총"}
 
 

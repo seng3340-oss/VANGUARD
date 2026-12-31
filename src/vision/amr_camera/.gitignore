@@ -5,3 +5,5 @@
 *.png
 runs/
 __pycache__/
+!models/*.pt
+!models/*.pth

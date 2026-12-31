@@ -153,6 +153,21 @@ def test_one_wrong_frame_gives_no_alert():
     assert all(r.alert is Alert.NONE for r in results)
 
 
+def test_weak_bag_is_ignored():
+    """로봇 충전기는 낮은 점수의 검은 가방으로 보인다. 점수가 높은 진짜 가방만 확정한다."""
+    for score, confirmed in [(0.6, []), (0.9, ["hazard"])]:
+        bag = Box("hazard", score, (100, 100, 200, 200))
+        assert run([(SHARP, [bag], [])] * 4)[-1].confirmed == confirmed
+
+
+def test_confirmed_bag_is_kept_at_low_score():
+    """확정한 가방은 움직여서 점수가 떨어져도 이어 가고, 1초 넘게 사라지면 다시 높은 점수를 요구한다."""
+    strong, weak = [Box("hazard", score, (100, 100, 200, 200)) for score in (0.9, 0.5)]
+    results = run([(SHARP, [strong], [])] * 3 + [(SHARP, [weak], [])] * 20 + [(SHARP, [], [])] * 20 + [(SHARP, [weak], [])] * 5)
+    assert all(result.confirmed == ["hazard"] for result in results[2:23])
+    assert not any(result.confirmed for result in results[23:])
+
+
 def test_hostage_never_checks_gun():
     results = run([(SHARP, [HOSTAGE], [GUN])] * 5)
     assert results[-1].confirmed == ["hostage"]

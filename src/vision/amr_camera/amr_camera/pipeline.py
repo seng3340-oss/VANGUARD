@@ -12,7 +12,7 @@ import numpy as np
 from .crop import crop_around, sharpness
 from .detector import Box
 from .gun_track import GunTrack
-from .settings import GUN_OWNER, MIN_SCORE, MIN_SHARPNESS, OBJECT_CLASSES, OWNER_MARGIN
+from .settings import FIRST_SCORE, GUN_OWNER, MIN_SCORE, MIN_SHARPNESS, OBJECT_CLASSES, OWNER_MARGIN
 from .vote import Vote
 
 
@@ -48,6 +48,7 @@ class Pipeline:
     def __init__(self, find_objects, find_guns):
         self.find_objects, self.find_guns = find_objects, find_guns
         self.object_votes = {name: Vote() for name in OBJECT_CLASSES}
+        self.held = set()  # 확정된 뒤 1초 넘게 놓치지 않은 물체
         self.gun_vote, self.gun_track = Vote(), GunTrack()
         self.alert = Alert.NONE
 
@@ -55,8 +56,10 @@ class Pipeline:
         if self.object_votes[GUN_OWNER].expired(time):  # 테러리스트를 1초 넘게 놓침: 처음부터 다시
             self.alert = Alert.NONE
             self.gun_track.clear()
-        objects = self.find_objects(rgb)
+        self.held = {name for name in self.held if not self.object_votes[name].expired(time)}
+        objects = [box for box in self.find_objects(rgb) if box.score >= self._min_score(box.label)]
         result = FrameResult(time, objects, self._vote_objects(objects, time))
+        self.held.update(result.confirmed)
         if GUN_OWNER in result.confirmed and self.alert is Alert.NONE:
             self.alert = Alert.TARGET_FOUND
         owners = [box for box in objects if box.label == GUN_OWNER]
@@ -64,6 +67,10 @@ class Pipeline:
             self._check_gun(rgb, max(owners, key=lambda box: box.score), result)
         result.alert = self.alert
         return result
+
+    def _min_score(self, name) -> float:
+        """확정한 물체는 낮은 점수로도 이어 간다. 로봇이 움직이면 흐려져 점수가 떨어지기 때문이다."""
+        return MIN_SCORE if name in self.held else FIRST_SCORE.get(name, MIN_SCORE)
 
     def _vote_objects(self, objects, time):
         seen = {box.label for box in objects}
