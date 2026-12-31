@@ -11,7 +11,7 @@ export function CameraPanel({ expanded, selectedChannel, videos, onSelect }: {
   return (
     <Panel className={expanded ? "flex-1" : "shrink-0"}>
       <PanelHeading title="현장 영상" icon="video" className="gap-2.5">
-        <small className="font-mono text-[10px] text-slate-600">시점별 현장 사진 · 모의 채널</small>
+        <small className="font-mono text-[10px] text-slate-600">ROS 2 실시간</small>
       </PanelHeading>
       <div role="group" aria-label="카메라 채널"
         className={`grid grid-cols-2 gap-1.5 bg-[#c8d2df] p-1.5 max-sm:gap-1 max-sm:p-1.25 ${expanded ? "flex-1 auto-rows-[clamp(130px,28vw,260px)] lg:auto-rows-[minmax(148px,1fr)]" : ""}`}>

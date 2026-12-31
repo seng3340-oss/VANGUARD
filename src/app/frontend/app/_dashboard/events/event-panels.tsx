@@ -5,7 +5,7 @@ import { Badge, Panel, PanelHeading } from "../ui";
 
 export function EventPanels({ events, selectedEvent, videos, onInspect }: {
   events: AuditEvent[];
-  selectedEvent: AuditEvent;
+  selectedEvent: AuditEvent | null;
   videos: PsimState["videos"];
   onInspect: (event: AuditEvent) => void;
 }) {
@@ -13,7 +13,7 @@ export function EventPanels({ events, selectedEvent, videos, onInspect }: {
   const visibleEvents = filterAlerts ? events.filter((event) => event.warning) : events;
   const cell = "px-2 py-[5px]";
   const filterButton = "rounded-xs px-1.5 py-0.5 text-slate-600 hover:bg-slate-200";
-  const selectedDevice = devices[selectedEvent.source];
+  const selectedDevice = selectedEvent ? devices[selectedEvent.source] : null;
 
   return (
     <>
@@ -37,7 +37,7 @@ export function EventPanels({ events, selectedEvent, videos, onInspect }: {
           </thead>
           <tbody className="divide-y divide-slate-200">
             {visibleEvents.map((event) => {
-              const selected = event.id === selectedEvent.id;
+              const selected = event.id === selectedEvent?.id;
               const highlight = selected
                 ? "bg-[#e4f2fb]"
                 : event.warning ? "bg-red-50 hover:bg-red-100" : "hover:bg-slate-100";
@@ -66,9 +66,9 @@ export function EventPanels({ events, selectedEvent, videos, onInspect }: {
         </table>
       </Panel>
 
-      <Panel aria-label="선택한 이벤트 상세">
+      {selectedEvent && selectedDevice && <Panel aria-label="선택한 이벤트 상세">
         <PanelHeading title="선택한 이벤트" className="justify-between">
-          <strong className="text-sky-700">{selectedDevice.zone}</strong>
+          <strong className="text-sky-700">현재 영상</strong>
         </PanelHeading>
         <CameraTile id={selectedEvent.source} video={videos[selectedEvent.source]} variant="detail" />
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-[11px] py-2 [&>dd]:wrap-anywhere [&>dd]:font-semibold [&>dt]:text-slate-600">
@@ -76,7 +76,7 @@ export function EventPanels({ events, selectedEvent, videos, onInspect }: {
           <dt>발생 원인</dt><dd>{selectedEvent.message}</dd>
           <dt>발생 시각 (KST)</dt><dd className="font-mono">{formatDateTime(selectedEvent.timestamp)}</dd>
         </dl>
-      </Panel>
+      </Panel>}
     </>
   );
 }
