@@ -16,6 +16,7 @@ export function DevicePreview({ preview, state, onClose, onEnter, onLeave }: {
   const panel = useRef<HTMLElement>(null);
   const { channel, marker } = preview;
   const device = devices[channel];
+  const pose = isRobot(channel) ? state.robots[channel].pose : null;
 
   useLayoutEffect(() => {
     const element = panel.current;
@@ -46,7 +47,8 @@ export function DevicePreview({ preview, state, onClose, onEnter, onLeave }: {
       window.removeEventListener("scroll", position, true);
       window.removeEventListener("resize", position);
     };
-  }, [marker, onClose]);
+    // AMR 위치가 바뀌면 상세 패널도 지도 마커의 새 위치를 따라간다.
+  }, [marker, onClose, pose?.x, pose?.y]);
 
   return (
     <aside id="device-preview" ref={panel} aria-label={`${device.name} 상세`}

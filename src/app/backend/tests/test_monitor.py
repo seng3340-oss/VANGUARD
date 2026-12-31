@@ -1,0 +1,101 @@
+import asyncio
+import unittest
+from base64 import b64decode, b64encode
+from datetime import UTC, datetime
+from types import SimpleNamespace as NS
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+from app.routers.events import event_image, list_events
+from app.routers.monitor import live_monitor
+from app.services.monitor import Monitor
+from app.services.monitor_media import occupancy_map
+
+
+def image(values):
+    """픽셀 값이 서로 다른 유효한 ROS 지도 PNG를 시험 프레임으로 만든다."""
+    grid = NS(
+        header=NS(frame_id="map"),
+        info=NS(width=2, height=1, resolution=0.05,
+                origin=NS(position=NS(x=0.0, y=0.0), orientation=NS(x=0.0, y=0.0, z=0.0, w=1.0))),
+        data=values,
+    )
+    return b64decode(occupancy_map(grid)["image"].split(",", 1)[1])
+
+
+def database():
+    return NS(events=NS(bulk_write=AsyncMock()), amr_states=NS(bulk_write=AsyncMock()),
+              cctv_states=NS(bulk_write=AsyncMock()))
+
+
+class MonitorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_two_live_images_are_archived_without_reencoding(self):
+        db = database()
+        monitor = Monitor(db, lambda _: {"frame_id": "camera"})
+        originals = [image([0, 100]), image([100, 0])]
+        for channel, data in enumerate(originals, start=1):
+            monitor.receive_image(f"cctv{channel}", f"/cam{channel}/rgb/compressed",
+                                  NS(data=data, format="png", header=object()))
+
+        finished = asyncio.Event()
+        packets = []
+
+        async def send_bytes(data):
+            packets.append(data)
+            if len(packets) == 2:
+                finished.set()
+
+        socket = NS(
+            headers={"origin": "http://localhost:3000"},
+            app=NS(state=NS(frontend_origins=("http://localhost:3000",), monitor=monitor)),
+            accept=AsyncMock(), send_json=AsyncMock(), send_bytes=send_bytes, receive=finished.wait,
+        )
+        await asyncio.wait_for(live_monitor(socket), 2)
+        self.assertEqual(packets, [b"\x00" + originals[0], b"\x01" + originals[1]])
+        self.assertTrue(socket.send_json.await_args.args[0]["videos"]["cctv2"]["connected"])
+
+        writer = asyncio.create_task(monitor.archive.write())
+        try:
+            await asyncio.wait_for(monitor.archive.queue.join(), 2)
+        finally:
+            writer.cancel()
+            await asyncio.gather(writer, return_exceptions=True)
+
+        operations = db.events.bulk_write.await_args.args[0]
+        documents = [op._doc["$setOnInsert"] for op in operations]
+        self.assertEqual([doc["topic"] for doc in documents], ["/cam1/rgb/compressed", "/cam2/rgb/compressed"])
+        self.assertEqual([b64decode(doc["payload"]["dataBase64"]) for doc in documents], originals)
+
+    async def test_battery_is_live_and_uses_existing_amr_state_fields(self):
+        db = database()
+        monitor = Monitor(db, lambda _: {})
+        monitor.receive_battery("robot2", "/robot2/battery_state", NS(percentage=0.0))
+        monitor.receive_battery("robot8", "/robot8/battery_state", NS(percentage=float("nan")))
+        await monitor.flush()
+        statuses = monitor.snapshot()["robots"]
+        self.assertEqual(statuses[0]["batteryPct"], 0.0)
+        self.assertIsNone(statuses[1]["batteryPct"])
+        operations = db.amr_states.bulk_write.await_args.args[0]
+        self.assertEqual(operations[0]._filter, {"_id": "robot2"})
+        self.assertEqual(set(operations[0]._doc["$set"]), {"batteryPct", "updatedAt", "videoConnected"})
+
+    async def test_history_cursor_and_original_image(self):
+        stamp = datetime.now(UTC)
+        first, second = sorted([uuid4(), uuid4()], key=str)
+        original = image([0, 100])
+        row = {"_id": str(first), "receivedAt": stamp, "topic": "/cam1/rgb/compressed", "hasImage": True}
+        cursor = NS(to_list=AsyncMock(return_value=[row.copy(), {"_id": str(second), "receivedAt": stamp}]))
+        collection = NS(
+            aggregate=AsyncMock(return_value=cursor),
+            find_one=AsyncMock(return_value={"payload": {"dataBase64": b64encode(original).decode()}}),
+        )
+        request = NS(state=NS(mongo_client=NS(get_default_database=lambda **_: NS(events=collection))))
+        first_page = await list_events(request, topic=row["topic"], limit=1)
+        self.assertTrue(first_page["hasMore"])
+        self.assertEqual(first_page["events"][0]["eventId"], str(first))
+        await list_events(request, after=stamp, after_id=first, limit=1)
+        cursor_filter = collection.aggregate.await_args.args[0][0]["$match"]["$or"]
+        self.assertEqual(cursor_filter[-1], {"receivedAt": stamp, "_id": {"$gt": str(first)}})
+        response = await event_image(first, request)
+        self.assertEqual(response.media_type, "image/png")
+        self.assertEqual(response.body, original)
