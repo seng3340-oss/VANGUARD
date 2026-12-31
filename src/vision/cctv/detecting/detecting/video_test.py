@@ -8,6 +8,7 @@ from time import perf_counter
 
 from .core import LOST, OCCLUDED, TRACKING, Session
 from .vision import Vision
+from .asset_paths import asset_paths
 
 
 STATE_NAMES = {TRACKING: "TRACKING", OCCLUDED: "OCCLUDED", LOST: "LOST"}
@@ -16,16 +17,19 @@ STATE_NAMES = {TRACKING: "TRACKING", OCCLUDED: "OCCLUDED", LOST: "LOST"}
 class VideoVision(Vision):
     """Use the same models, tracker and map processing with a file source."""
     def __init__(self, params, video_path, *, map_enabled):
+        """실제 모델 및 지도 처리 모듈을 재사용하며 입력 영상만 파일로 지정한다."""
         self.video_path = Path(video_path)
         if not self.video_path.is_file():
             raise FileNotFoundError(self.video_path)
-        super().__init__(params, map_enabled=map_enabled)
+        super().__init__(params, map_enabled=map_enabled, history_limit=None)
 
     def open_capture(self):
+        """실시간 카메라 대신 로컬 녹화 영상을 연다."""
         return self.cv.VideoCapture(str(self.video_path))
 
 
 def positive(value):
+    """CLI 인자가 유한한 양수인지 검증한다."""
     number = float(value)
     if not math.isfinite(number) or number <= 0:
         raise argparse.ArgumentTypeError("must be a finite positive number")
@@ -33,6 +37,7 @@ def positive(value):
 
 
 def unit_conf(value):
+    """CLI 신뢰도 인자가 0 초과 1 이하인지 검증한다."""
     number = positive(value)
     if number > 1:
         raise argparse.ArgumentTypeError("must be in (0, 1]")
@@ -55,6 +60,7 @@ def run_video(vision, fps, report=None, max_frames=None, *, log=print):
         if frame is None:
             break
         frame_start = perf_counter()
+        # 녹화 영상 기준 시각과 실제 처리 시간(perf_counter)을 구분한다.
         now = frame_index / fps
         ns = round(now * 1_000_000_000)
         tracks, objects = vision.infer(frame)
@@ -76,11 +82,14 @@ def run_video(vision, fps, report=None, max_frames=None, *, log=print):
         valid_frames += int(valid)
         elapsed_ms = (perf_counter() - frame_start) * 1000
         track_id = session.active[1] if session.active else None
+        # 동일 프레임의 상태·좌표와 처리 시간 기록. ROS 통신은 실행하지 않는다.
         if report is not None:
             record = dict(frame_index=frame_index, video_time_sec=now, state=state,
                           selected_track_id=track_id, person_count=len(tracks),
                           object_count=len(objects), position_valid=valid,
                           processing_ms=round(elapsed_ms, 3), detection=snapshot)
+            if getattr(vision, "map_display", None) is not None:
+                record["map_display"] = vision.map_display
             report.write(json.dumps(record, allow_nan=False) + "\n")
         label = f"VIDEO {now:.2f}s | {state} | ID {track_id if track_id is not None else '-'} | Q quit"
         displayed = vision.show(frame, tracks, objects, None if session.lost else session.active, status=label)
@@ -98,12 +107,16 @@ def run_video(vision, fps, report=None, max_frames=None, *, log=print):
 
 
 def make_parser():
+    """오프라인 영상 시험용 CLI 인자와 기본값을 정의한다."""
     parser = argparse.ArgumentParser(description="Replay a local video through the CCTV algorithm (no ROS).")
     parser.add_argument("--video", type=Path, required=True)
-    parser.add_argument("--person-model", type=Path, required=True)
-    parser.add_argument("--handgun-model", type=Path, required=True)
+    packaged = asset_paths()
+    parser.add_argument("--person-model", type=Path, default=packaged["person_model"])
+    parser.add_argument("--handgun-model", type=Path, default=packaged["handgun_model"])
     parser.add_argument("--calibration", type=Path, help="required with --map-yaml for map coordinates")
     parser.add_argument("--map-yaml", type=Path)
+    parser.add_argument("--no-map", action="store_true", help="disable packaged map for detection-only replay")
+    parser.add_argument("--full-map", action="store_true", help="compatibility option; full free-space map is now the default")
     parser.add_argument("--occlusion-roi", type=Path)
     parser.add_argument("--device", default="0")
     parser.add_argument("--person-conf", type=unit_conf, default=.1)
@@ -117,10 +130,19 @@ def make_parser():
 
 
 def main(argv=None):
+    """입력 인자 검증, 영상 시험 실행 및 결과 파일/자원 정리를 담당한다."""
     parser = make_parser()
     args = parser.parse_args(argv)
+    if args.no_map and (args.calibration or args.map_yaml):
+        parser.error("--no-map cannot be combined with explicit map files")
+    if not args.no_map and not args.calibration and not args.map_yaml:
+        packaged = asset_paths()
+        if packaged["calibration"].is_file() and packaged["map_yaml"].is_file():
+            args.calibration, args.map_yaml = packaged["calibration"], packaged["map_yaml"]
     if bool(args.calibration) != bool(args.map_yaml):
         parser.error("--calibration and --map-yaml must be supplied together")
+    if args.full_map and not args.calibration:
+        parser.error("--full-map requires map calibration")
     if args.occlusion_roi and not args.calibration:
         parser.error("--occlusion-roi requires map calibration")
     if args.max_frames is not None and args.max_frames <= 0:
