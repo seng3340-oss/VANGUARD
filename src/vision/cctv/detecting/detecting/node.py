@@ -11,9 +11,13 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPo
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
 from .core import Session
+from .asset_paths import asset_paths
+
+ASSETS = asset_paths()
 
 DEFAULTS = dict(mode="fake", interface="json", camera=2, device="0",
-                person_model="", handgun_model="", calibration="", map_yaml="", occlusion_roi="",
+                person_model=str(ASSETS["person_model"]), handgun_model=str(ASSETS["handgun_model"]),
+                calibration=str(ASSETS["calibration"]), map_yaml=str(ASSETS["map_yaml"]), occlusion_roi="",
                 person_conf=.1, person_iou=.7, object_conf=.35,
                 confirm_geometry=False, allow_lab_network=False, show_gui=True)
 

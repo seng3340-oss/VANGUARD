@@ -1,0 +1,46 @@
+camera_id: cam1
+calibration_version: 3
+candidate_only: true
+approved_for_control: false
+image_size:
+- 640
+- 480
+homography:
+- - -4.27083899344264e-05
+  - 0.0019069131971929754
+  - -0.9266807224841016
+- - 0.0011060242092346493
+  - 0.0002341165896495071
+  - -0.37583653632410413
+- - -7.820372218941223e-06
+  - -0.0005353448727818158
+  - -0.0021292352795891523
+valid_image_polygon:
+- - 142.0
+  - 339.0
+- - 166.0
+  - 304.0
+- - 269.0
+  - 249.0
+- - 496.0
+  - 251.0
+- - 346.0
+  - 388.0
+fit_rmse_m: 0.017417749446510724
+fit_max_m: 0.028831429191329964
+loo_rmse_m: 0.15859250786672027
+loo_max_m: 0.35595938268307237
+fit_points: 7
+independent_validation_points: 0
+validation_rmse_m: null
+validation_max_m: null
+coverage: Convex hull of seven points only, intersected with free SLAM cells; weakly
+  verified at edges
+coverage_area_m2: 3.605006232265396
+map_frame: map
+reference_image: cam1_20261230_123512_537410.webp
+reference_sha256: c723f8c4cf6a13f4f50fd9fba2b025c56c21b8ad74243360439dede6739c07bf
+map_yaml_sha256: e6ad11aa45ff6c5692de046347b3aea173dcc7e4977d498c88a25e91e5de7b99
+map_pgm_sha256: 1a3813360f90b795137aae086509e97d87cf688a255ffbad08b9c22c0ed901b1
+note: Approximate image clicks, user-supplied cm map points. Fit and leave-one-out
+  not independent physical accuracy; same camera geometry only.

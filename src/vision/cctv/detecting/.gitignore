@@ -11,3 +11,8 @@ __pycache__/
 .venv/
 local/
 runs/
+
+# Only the explicitly prepared package assets may be tracked.
+!assets/
+!assets/**
+.assets-stage-*/

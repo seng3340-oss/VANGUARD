@@ -8,6 +8,7 @@ from time import perf_counter
 
 from .core import LOST, OCCLUDED, TRACKING, Session
 from .vision import Vision
+from .asset_paths import asset_paths
 
 
 STATE_NAMES = {TRACKING: "TRACKING", OCCLUDED: "OCCLUDED", LOST: "LOST"}
@@ -109,10 +110,12 @@ def make_parser():
     """오프라인 영상 시험용 CLI 인자와 기본값을 정의한다."""
     parser = argparse.ArgumentParser(description="Replay a local video through the CCTV algorithm (no ROS).")
     parser.add_argument("--video", type=Path, required=True)
-    parser.add_argument("--person-model", type=Path, required=True)
-    parser.add_argument("--handgun-model", type=Path, required=True)
+    packaged = asset_paths()
+    parser.add_argument("--person-model", type=Path, default=packaged["person_model"])
+    parser.add_argument("--handgun-model", type=Path, default=packaged["handgun_model"])
     parser.add_argument("--calibration", type=Path, help="required with --map-yaml for map coordinates")
     parser.add_argument("--map-yaml", type=Path)
+    parser.add_argument("--no-map", action="store_true", help="disable packaged map for detection-only replay")
     parser.add_argument("--full-map", action="store_true", help="compatibility option; full free-space map is now the default")
     parser.add_argument("--occlusion-roi", type=Path)
     parser.add_argument("--device", default="0")
@@ -130,6 +133,12 @@ def main(argv=None):
     """입력 인자 검증, 영상 시험 실행 및 결과 파일/자원 정리를 담당한다."""
     parser = make_parser()
     args = parser.parse_args(argv)
+    if args.no_map and (args.calibration or args.map_yaml):
+        parser.error("--no-map cannot be combined with explicit map files")
+    if not args.no_map and not args.calibration and not args.map_yaml:
+        packaged = asset_paths()
+        if packaged["calibration"].is_file() and packaged["map_yaml"].is_file():
+            args.calibration, args.map_yaml = packaged["calibration"], packaged["map_yaml"]
     if bool(args.calibration) != bool(args.map_yaml):
         parser.error("--calibration and --map-yaml must be supplied together")
     if args.full_map and not args.calibration:
