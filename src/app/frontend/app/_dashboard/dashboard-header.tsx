@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { cameras, formatTime, robots, type PsimState } from "./psim-state";
+import { formatTime, robots, type PsimState } from "./psim-state";
 import { StatusDot } from "./ui";
 
 const layouts = [
-  ["split", "통합관제"], ["map", "지도확대"], ["video", "영상 2×2"],
+  ["split", "통합관제"], ["map", "지도확대"], ["video", "전체 영상"],
 ] as const;
 export type DashboardLayout = (typeof layouts)[number][0];
 
@@ -30,7 +30,7 @@ export function DashboardHeader({ state, phase, layout, onLayoutChange }: {
   layout: DashboardLayout;
   onLayoutChange: (layout: DashboardLayout) => void;
 }) {
-  const { archive } = state;
+  const { archive, cameras } = state;
   const cameraCount = cameras.filter((id) => state.videos[id].connected).length;
   const robotCount = robots.filter((id) => state.robots[id].connected).length;
   const connectionLabel = phase === "connecting" ? "ROS 2 연결 중" : phase === "error" ? "관제 연결 끊김 · 재연결 중" : "관제 연결됨";

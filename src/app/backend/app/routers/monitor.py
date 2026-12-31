@@ -10,7 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app.services.monitor import VIDEO_IDS, VIDEO_TIMEOUT
+from app.services.monitor import VIDEO_TIMEOUT
 
 
 router = APIRouter()
@@ -92,7 +92,7 @@ async def live_monitor(socket: WebSocket):
             if snapshot != last_snapshot:
                 await socket.send_json({"type": "status", **jsonable_encoder(snapshot)})
                 last_snapshot = snapshot
-            for channel in VIDEO_IDS:
+            for channel in monitor.video_ids:
                 # 화면이 느려도 중간 프레임을 쌓지 않고 채널별 최신 프레임만 보낸다.
                 frame = monitor.frames.get(channel)
                 if frame is None or now - frame[1] >= VIDEO_TIMEOUT or frame[2] is last_frames.get(channel):

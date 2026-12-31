@@ -1,5 +1,6 @@
-"""두 CCTV의 압축 영상을 구독한다."""
+"""설정된 CCTV의 압축 영상을 구독한다."""
 
+import os
 from collections.abc import Callable
 from functools import partial
 from types import MappingProxyType
@@ -12,10 +13,14 @@ from rclpy.subscription import Subscription
 from sensor_msgs.msg import CompressedImage
 
 
-WEBCAM_IMAGE_TOPICS = MappingProxyType({
-    "cam1": "/cam1/rgb/compressed",
-    "cam2": "/cam2/rgb/compressed",
-})
+def webcam_image_topics(count: int) -> dict[str, str]:
+    """영상 패킷의 채널 번호 한 바이트 중 두 자리는 AMR 영상에 사용한다."""
+    if not 0 <= count <= 254:
+        raise ValueError("VANGUARD_CCTV_COUNT는 0부터 254 사이의 정수여야 합니다.")
+    return {f"cam{i}": f"/cam{i}/rgb/compressed" for i in range(1, count + 1)}
+
+
+WEBCAM_IMAGE_TOPICS = MappingProxyType(webcam_image_topics(int(os.getenv("VANGUARD_CCTV_COUNT", "2"))))
 
 # CCTV 발행 규격에 맞춰 카메라별 최신 영상 한 건을 유지한다.
 WEBCAM_QOS = QoSProfile(
@@ -37,12 +42,12 @@ def subscribe_webcam(
     # 이름 앞에 슬래시를 붙여도 같은 카메라 토픽을 선택한다.
     topic = WEBCAM_IMAGE_TOPICS.get(camera.removeprefix("/"))
     if topic is None:
-        raise ValueError(f"지원하지 않는 웹캠 이름입니다: {camera!r}. cam1 또는 cam2를 사용하세요.")
+        raise ValueError(f"지원하지 않는 웹캠 이름입니다: {camera!r}. VANGUARD_CCTV_COUNT 설정을 확인하세요.")
     return node.create_subscription(CompressedImage, topic, on_image, image_qos)
 
 
 class CameraSubscriber(Node):
-    """두 CCTV의 최신 영상을 보관하는 독립 실행 노드다."""
+    """설정된 CCTV의 최신 영상을 보관하는 독립 실행 노드다."""
 
     def __init__(self) -> None:
         super().__init__("cam_sub")

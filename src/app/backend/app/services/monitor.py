@@ -27,7 +27,6 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 AMR_IDS = ("robot2", "robot8")
-VIDEO_IDS = ("cctv1", "cctv2", *AMR_IDS)
 CCTV_DETECTION_TOPIC = "/cam/detect"
 CCTV_DETECTION_TIMEOUT = 2.0
 CCTV_TRACKING_STATES = ("tracking", "occluded", "lost")
@@ -109,7 +108,8 @@ class Archive:
 
 
 class Monitor:
-    def __init__(self, database, payload: Callable[[object], dict]) -> None:
+    def __init__(self, database, payload: Callable[[object], dict], *, camera_count: int = 2) -> None:
+        self.video_ids = tuple(f"cctv{i}" for i in range(1, camera_count + 1)) + AMR_IDS
         self.database = database
         self.payload = payload
         self.archive = Archive(database.events)
@@ -136,10 +136,10 @@ class Monitor:
             return
         now, tick = datetime.now(UTC), monotonic()
         # 영상 패킷의 첫 바이트에 채널 번호를 넣고 원본 압축 프레임을 이어 붙인다.
-        packet = bytes((VIDEO_IDS.index(channel),)) + data
+        packet = bytes((self.video_ids.index(channel),)) + data
         self.frames[channel] = (now, tick, packet)
         if channel.startswith("cctv"):
-            self.cctv.receive_image("cam" + channel[-1], message)
+            self.cctv.receive_image("cam" + channel.removeprefix("cctv"), message)
             self.archive.record(topic, "sensor_msgs/msg/CompressedImage", now, {
                 "header": self.payload(message.header), "format": message.format, "sizeBytes": len(data),
             }, data)
@@ -250,11 +250,15 @@ class Monitor:
         if odometry and self.floor and odometry["frame"] == self.floor["frame"]:
             pose = odometry
         if status is not None and status["position_valid"]:
-            # 상태 헤더의 내부 프레임과 구분해 map_ 필드에는 지도 프레임을 붙인다.
-            pose = {
-                "x": status["map_x"], "y": status["map_y"],
-                "yaw": status["map_yaw"], "frame": "map",
-            }
+            # 통합 지도는 site 좌표를, 개별 지도는 map 좌표를 사용한다.
+            frame = self.floor["frame"] if self.floor else "map"
+            if frame == "site" and all(key in status for key in ("x", "y", "yaw")):
+                pose = {"x": status["x"], "y": status["y"], "yaw": status["yaw"], "frame": "site"}
+            elif frame == "map":
+                pose = {
+                    "x": status["map_x"], "y": status["map_y"],
+                    "yaw": status["map_yaw"], "frame": "map",
+                }
         if report is None:
             connected = updated is not None and now - updated[1] < ROBOT_TIMEOUT
             task = self._recent(self.tasks, robot, now, TASK_TIMEOUT)
@@ -285,6 +289,7 @@ class Monitor:
             cctv_status = {"receivedAt": received_at, **summary, "stale": stale}
         return {
             "robots": [self.robot_status(robot, now) for robot in AMR_IDS],
+            "videoIds": self.video_ids,
             "videos": {
                 channel: {
                     "connected": now - tick < VIDEO_TIMEOUT, "receivedAt": timestamp,
@@ -333,7 +338,10 @@ async def run_monitor(database):
     from vanguard_interface.cam_sub import WEBCAM_IMAGE_TOPICS, subscribe_webcam
     from vanguard_interface.cctv_client import CctvClient
 
-    monitor = Monitor(database, lambda message: _mongo_payload(message_to_ordereddict(message)))
+    monitor = Monitor(
+        database, lambda message: _mongo_payload(message_to_ordereddict(message)),
+        camera_count=len(WEBCAM_IMAGE_TOPICS),
+    )
     context = Context()
     rclpy.init(context=context, domain_id=8, signal_handler_options=SignalHandlerOptions.NO)
     node = None
@@ -344,7 +352,8 @@ async def run_monitor(database):
         # 기존 관제 노드에서 CCTV 종료 요청을 발행하고 별도 토픽으로 결과를 받는다.
         monitor.cctv_client = CctvClient(node)
         for camera, topic in WEBCAM_IMAGE_TOPICS.items():
-            subscribe_webcam(node, camera, on_image=partial(monitor.receive_image, "cctv" + camera[-1], topic))
+            channel = "cctv" + camera.removeprefix("cam")
+            subscribe_webcam(node, camera, on_image=partial(monitor.receive_image, channel, topic))
         # CCTV 최신 JSON 발행 규격에 맞춰 신뢰성 전송으로 마지막 메시지 한 건을 유지한다.
         node.create_subscription(
             String, CCTV_DETECTION_TOPIC, monitor.receive_cctv_detection,
@@ -374,7 +383,7 @@ async def run_monitor(database):
                 monitor.floor = floor
 
         # 발행자보다 늦게 시작해도 지도 서버가 보관한 마지막 지도를 받는다.
-        map_topic = os.getenv("VANGUARD_MAP_TOPIC", "/map")
+        map_topic = os.getenv("VANGUARD_MAP_TOPIC", "/swat/map")
         map_durability = (DurabilityPolicy.TRANSIENT_LOCAL if os.getenv("VANGUARD_MAP_TRANSIENT_LOCAL", "1") == "1"
                           else DurabilityPolicy.VOLATILE)
         node.create_subscription(OccupancyGrid, map_topic, receive_map,

@@ -176,3 +176,37 @@ class MonitorTests(unittest.IsolatedAsyncioTestCase):
         response = await event_image(first, request)
         self.assertEqual(response.media_type, "image/png")
         self.assertEqual(response.body, original)
+
+    async def test_site_map_uses_site_pose_and_keeps_map_coordinates_separate(self):
+        monitor = Monitor(database(), lambda _: {})
+        report = {
+            "robot": "robot2", "header": {"frame_id": "site"}, "ready": True, "note": "",
+            "position_valid": True, "x": 1.0, "y": 2.0, "yaw": 0.2,
+            "map_x": 10.0, "map_y": 20.0, "map_yaw": 1.2,
+        }
+        monitor.receive_amr_status("/robot2/tactical_status", report)
+        monitor.floor = {"frame": "site"}
+        self.assertEqual(monitor.snapshot()["robots"][0]["pose"],
+                         {"x": 1.0, "y": 2.0, "yaw": 0.2, "frame": "site"})
+        monitor.floor = {"frame": "map"}
+        self.assertEqual(monitor.snapshot()["robots"][0]["pose"],
+                         {"x": 10.0, "y": 20.0, "yaw": 1.2, "frame": "map"})
+        monitor.floor = {"frame": "site"}
+        monitor.receive_amr_status("/robot2/tactical_status", {**report, "position_valid": False})
+        self.assertIsNone(monitor.snapshot()["robots"][0]["pose"])
+
+    async def test_video_channels_include_offline_cameras_and_preserve_two_digit_ids(self):
+        for count in (0, 1, 3, 10, 254):
+            with self.subTest(count=count):
+                monitor = Monitor(database(), lambda _: {}, camera_count=count)
+                channels = monitor.snapshot()["videoIds"]
+                self.assertEqual(len(channels), count + 2)
+                self.assertEqual(channels[-2:], ("robot2", "robot8"))
+                frame = NS(data=image([0, 100]), format="png", header=object())
+                monitor.receive_image("robot8", "/robot8/oakd/rgb/image_raw/compressed", frame)
+                self.assertEqual(monitor.frames["robot8"][2][0], count + 1)
+                if count:
+                    channel = f"cctv{count}"
+                    monitor.receive_image(channel, f"/cam{count}/rgb/compressed", frame)
+                    self.assertEqual(monitor.frames[channel][2][0], count - 1)
+                    self.assertEqual(list(monitor.cctv.latest_video), [f"cam{count}"])

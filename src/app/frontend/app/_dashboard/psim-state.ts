@@ -1,16 +1,18 @@
-export const cameras = ["cctv1", "cctv2"] as const;
 export const robots = ["robot2", "robot8"] as const;
-export const channels = [...cameras, ...robots];
-export type CameraId = (typeof cameras)[number];
+export type CameraId = `cctv${number}`;
 export type RobotId = (typeof robots)[number];
-export type ChannelId = (typeof channels)[number];
+export type ChannelId = CameraId | RobotId;
 
 export const devices = {
-  cctv1: { name: "CCTV 01", channel: "CH01", zone: "고정 CCTV", color: "#0284c7" },
-  cctv2: { name: "CCTV 02", channel: "CH02", zone: "고정 CCTV", color: "#0284c7" },
-  robot2: { name: "AMR 02", channel: "CH03", zone: "이동 장비", color: "#16a34a" },
-  robot8: { name: "AMR 08", channel: "CH04", zone: "이동 장비", color: "#0284c7" },
-} satisfies Record<ChannelId, { name: string; channel: string; zone: string; color: string }>;
+  robot2: { name: "AMR 02", zone: "이동 장비", color: "#16a34a" },
+  robot8: { name: "AMR 08", zone: "이동 장비", color: "#0284c7" },
+} satisfies Record<RobotId, { name: string; zone: string; color: string }>;
+
+export function deviceInfo(id: ChannelId) {
+  if (isRobot(id)) return devices[id];
+  const number = id.slice(4).padStart(2, "0");
+  return { name: `CCTV ${number}`, zone: "고정 CCTV", color: "#0284c7" };
+}
 
 export type VideoState = { connected: boolean; receivedAt: number | null; url?: string };
 export type Pose = { x: number; y: number; yaw: number; frame: string };
@@ -44,6 +46,8 @@ export type CctvDetection = {
   stale: boolean;
 };
 export type PsimState = {
+  channels: readonly ChannelId[];
+  cameras: CameraId[];
   videos: Record<ChannelId, VideoState>;
   robots: Record<RobotId, RobotState>;
   map: FloorMap | null;
