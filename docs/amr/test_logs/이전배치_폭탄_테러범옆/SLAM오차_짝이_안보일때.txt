@@ -1,0 +1,9 @@
+hide 0 robot1 x=9.8 err=0.00
+hide 6 robot1 x=9.8 err=0.00 robot2 x=11.0 err=0.00
+hide 12 robot1 x=9.1 err=0.00 robot2 x=10.3 err=0.00
+hide 17 robot1 x=7.6 err=0.02 robot2 x=8.8 err=0.01
+hide 22 robot1 x=6.2 err=0.02 robot2 x=7.4 err=0.01
+hide 28 robot1 x=4.8 err=0.02 robot2 x=6.0 err=0.01
+hide 34 robot1 x=3.3 err=0.03 robot2 x=4.5 err=0.01
+hide 39 robot1 x=1.9 err=0.06 robot2 x=3.1 err=0.02
+hide 44 robot1 x=1.9 err=0.06 robot2 x=3.1 err=0.04
