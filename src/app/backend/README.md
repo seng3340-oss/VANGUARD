@@ -26,7 +26,7 @@ uv run fastapi dev
 
 ## ROS 2 실시간 관제 및 저장
 
-저장소 루트에서 ROS 2 Jazzy와 `vanguard_interface`를 불러옵니다. 카메라와 로봇 발행기와 동일한 ROS 도메인 및 검색 범위를 사용합니다.
+저장소 루트에서 ROS 2 Jazzy와 `vanguard_interface`를 불러옵니다. `VANGUARD_ROS_MONITOR=1`은 실시간 관제를 켭니다. FastAPI 관제 노드는 셸의 `ROS_DOMAIN_ID`와 관계없이 도메인 `8`을 사용합니다. CCTV와 AMR 발행기도 `ROS_DOMAIN_ID=8`로 실행하고 검색 범위를 맞춥니다.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -40,25 +40,41 @@ python -m pip install -r requirements.txt
 VANGUARD_ROS_MONITOR=1 python -m uvicorn app.main:app
 ```
 
-프런트엔드는 `src/app/frontend`에서 `npm run dev`로 실행합니다. 실시간 관제 연결은 백엔드 단일 프로세스에서 제공됩니다. 이 모드에서는 별도 CCTV 상태 저장 프로세스와 `ros2 run vanguard_interface events`를 중복 실행하지 않습니다.
+프런트엔드는 `src/app/frontend`에서 `npm run dev`로 실행합니다. 실시간 영상과 AMR 상태는 FastAPI 관제 노드가 구독해 화면에 전달하고 MongoDB에 기록합니다.
 
 | 표시 데이터 | ROS 2 기본 토픽 | 저장 |
 | --- | --- | --- |
 | CCTV 01·02 영상 | `/cam1/rgb/compressed`, `/cam2/rgb/compressed` | 수신한 JPEG·PNG 프레임 원본을 `events.payload.dataBase64`에 저장하고 수신 상태를 `cctv_states`에 갱신합니다. |
+| CCTV 탐지 | `/cam/detect` (`std_msgs/msg/String`, JSON) | 상황 ID, 추적·가림·상실 건수, 마지막 수신 시각을 실시간 관제에 표시합니다. |
 | AMR 배터리·이동 | `/robot2/battery_state`, `/robot8/battery_state`, 각 로봇의 `odom` | 원본 메시지를 `events`에 저장하고 최신 배터리·영상 연결 상태·수신 시각을 `amr_states`에 갱신합니다. AMR 영상은 실시간 미리보기에 표시합니다. |
-| AMR 지도 위치 | 각 로봇의 `amcl_pose` | 원본 위치를 `events`에 기록합니다. 지도와 위치의 좌표계가 같을 때 위치와 방향을 표시합니다. 지도 좌표계의 오도메트리 위치가 수신되면 그 위치를 사용합니다. |
-| AMR 임무 상태 | `VANGUARD_ROBOT2_TASK_TOPIC`, `VANGUARD_ROBOT8_TASK_TOPIC`에 설정한 `std_msgs/msg/String` | 원본을 `events`에 보관하고 최신 임무 값을 `amr_states.task`에 갱신합니다. |
-| 지도·CCTV 탐지 알림 | `/map` (`nav_msgs/msg/OccupancyGrid`), `/cam/detect` | 탐지는 `events` 및 `cctv_states`에 보관합니다. 지도는 수신한 격자를 표시합니다. |
+| AMR 지도 위치 | 각 로봇의 `tactical_status`, `amcl_pose` | 최신 작업 상태의 유효한 `map_x`, `map_y`, `map_yaw`를 우선 사용합니다. 예비 위치는 AMCL이나 같은 지도 좌표계의 오도메트리에서 가져옵니다. |
+| AMR 작업 상태 | `/robot2/tactical_status`, `/robot8/tactical_status`, `/swat/mission_state` | 검증된 관제 상태를 `events`에 보관합니다. 로봇별 준비 여부와 작업 설명을 실시간으로 표시하고 `amr_states.task`를 갱신합니다. |
+| 지도 | `/map` (`nav_msgs/msg/OccupancyGrid`) | 수신한 격자와 같은 프레임의 로봇 위치를 표시합니다. |
 
+- 로봇별 작업 상태를 처음 받은 뒤에는 해당 토픽을 2초 동안 받지 못하면 화면에 수신 중단으로 표시합니다. 영상과 배터리의 수신 상태는 별도로 확인합니다.
 - 위치 토픽을 바꾸려면 `VANGUARD_ROBOT2_POSE_TOPIC`, `VANGUARD_ROBOT8_POSE_TOPIC`을 지정합니다. 지도는 `VANGUARD_MAP_TOPIC`으로 바꿀 수 있습니다. 지도가 휘발성 QoS로 발행되는 경우 `VANGUARD_MAP_TRANSIENT_LOCAL=0`을 지정합니다.
 - CCTV 02의 실제 화면에는 `/cam2/rgb/compressed` 발행기가 필요합니다. 저장소의 기존 CCTV 탐지 패키지는 `cam1`을 발행합니다. 두 채널은 각 ROS 토픽에서 독립적으로 수신합니다.
+- CCTV 탐지 토픽은 `RELIABLE`, `VOLATILE`, `KEEP_LAST(1)`로 구독합니다. 탐지 배열을 받다가 2초 동안 갱신이 없으면 `탐지 갱신 중단`, CCTV에서 빈 `tracks` 배열을 받으면 `활성 탐지 없음`으로 표시합니다. 탐지 요약은 실시간 상태에만 보관합니다.
 - 관제의 **저장 이력**에서 기간과 ROS 토픽을 골라 원본 메시지를 확인하거나, CCTV 프레임을 해당 페이지 안에서 재생합니다. 조회 API는 `GET /api/events`, 프레임 API는 `GET /api/events/{event_id}/image`입니다.
 - 영상과 AMR 상태는 MongoDB 기록을 기다리지 않고 화면에 표시합니다. DB 장애 시 같은 이벤트 ID로 재시도합니다. 메모리 대기열 한도나 개별 프레임 크기 한도(8 MiB)를 넘으면 관제 화면의 누락 건수가 올라갑니다. 백엔드가 종료되기 전에 쓰지 못한 메모리 대기 이벤트는 유실될 수 있습니다.
 - 기존 `events`, `amr_states`, `cctv_states`와 문서 필드를 사용합니다. DB 계정에는 해당 컬렉션 조회 및 쓰기 권한이 필요합니다. CCTV 원본 프레임은 들어온 수신 빈도로 저장되므로 실제 장비 시험 중 DB 용량을 확인합니다.
 
+### CCTV 상황 종료 요청
+
+FastAPI 실행 환경에 `VANGUARD_ROS_MONITOR=1`과 `VANGUARD_CCTV_CONTROL_TOKEN`을 설정합니다. 관제 API는 토큰을 `Authorization: Bearer …` 헤더로 받습니다. ROS 도메인 `8`의 CCTV가 `interface=json`으로 실행 중이어야 합니다.
+
+`POST /api/monitor/cctv/end-situation`에 관제 화면에서 확인한 `situation_id`를 JSON으로 보냅니다. 예시 본문은 `{"situation_id": 17}`입니다. 호출자가 `request_id`를 UUID로 지정할 수 있으며, 생략하면 FastAPI가 생성합니다.
+
+| ROS 토픽 | 방향 | `std_msgs/msg/String`의 JSON 필드 |
+| --- | --- | --- |
+| `/detecting/end_situation` | FastAPI → CCTV | `request_id`, `situation_id` |
+| `/detecting/end_situation/response` | CCTV → FastAPI | `request_id`, `situation_id`, `success`, `message` |
+
+HTTP `200` 응답 본문의 `success`로 CCTV의 처리 결과를 확인합니다. CCTV 토픽이 연결되지 않았으면 `503`, 연결 후 3초 내에 해당 요청의 응답을 받지 못했으면 `504`를 반환합니다. `504` 응답의 `request_id`와 `situation_id`를 그대로 사용해 같은 요청을 다시 확인할 수 있습니다. 관제의 탐지 상태는 CCTV가 `/cam/detect`로 보내는 빈 `tracks` 배열에서 갱신됩니다. 영상은 기존 영상 토픽에서 계속 수신합니다.
+
 ## CCTV 상태 저장 전용 실행
 
-실시간 관제 모드 없이 CCTV 상태만 기록할 때 사용합니다. CCTV 발행기와 같은 ROS 2 환경에서 저장 프로세스를 실행합니다. 현재 CCTV의 JSON 모드와 `vanguard_interface` 구독을 사용합니다.
+실시간 관제 모드 없이 CCTV 영상 연결 상태만 기록할 때 사용합니다. CCTV 발행기와 같은 ROS 2 환경에서 저장 프로세스를 실행합니다.
 
 ```bash
 # 저장소 루트에서 실행합니다.
@@ -80,5 +96,4 @@ python -m app.services.cctv_sync
 저장 프로세스는 FastAPI와 같은 `.env`를 사용합니다. MongoDB URI에 DB 이름이 없으면 `vanguard.cctv_states`에 기록합니다. DB 계정에는 이 컬렉션을 갱신할 권한이 필요합니다.
 
 - `/cam1/rgb/compressed`와 `/cam2/rgb/compressed`의 최신 영상 수신 시각을 `lastVideoReceivedAt`에 기록합니다. 첫 프레임 수신 이후 3초 동안 영상이 없으면 `videoConnected`를 `false`로 기록합니다.
-- 현재 단일 `cam1` 발행기의 `/cam/detect` JSON은 검증 후 `cam1.lastDetection`에 저장합니다. 빈 `tracks`가 도착하면 그 스냅샷으로 갱신합니다.
 - 최신 상태는 약 1초마다 반영합니다. 영상 본문은 MongoDB에 저장하지 않습니다.

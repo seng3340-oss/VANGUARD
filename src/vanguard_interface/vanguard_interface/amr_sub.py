@@ -1,4 +1,4 @@
-"""두 터틀봇의 장비 데이터와 CCTV 탐지 메시지를 구독한다."""
+"""두 터틀봇의 장비 데이터와 AMR 작업 상태를 구독한다."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,9 +13,7 @@ from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rclpy.subscription import Subscription
 from sensor_msgs.msg import BatteryState, CompressedImage
 
-from vanguard_interface.cam_sub import DETECTION_TOPIC, subscribe_detection
-from vanguard_interface.cctv_protocol import LOST, DetectionSnapshot, DetectionTrack
-from vanguard_interface.task_client import EndSituationClient, PendingEndSituation
+from vanguard_interface.amr_status import MISSION_STATE_TOPIC, subscribe_amr_status
 
 
 @dataclass(frozen=True)
@@ -103,15 +101,15 @@ def subscribe_robot(
 
 
 class AmrSubscriber(Node):
-    """두 로봇의 최신 데이터와 CCTV 탐지 원본을 받는 독립 실행 노드다."""
+    """두 로봇의 최신 데이터와 작업 상태를 받는 독립 실행 노드다."""
 
     def __init__(self) -> None:
         super().__init__("amr_sub")
         self.latest_images: dict[str, CompressedImage] = {}
         self.latest_odometry: dict[str, Odometry] = {}
         self.latest_battery: dict[str, BatteryState] = {}
-        self.latest_detection: DetectionSnapshot | None = None
-        self._end_situation_client = EndSituationClient(self)
+        self.latest_robot_status: dict[str, dict] = {}
+        self.latest_mission_state: dict | None = None
 
         # 각 콜백에 로봇 이름을 연결해서 robot2와 robot8의 값을 따로 보관한다.
         for robot in ROBOT_TOPICS:
@@ -123,24 +121,7 @@ class AmrSubscriber(Node):
                 on_battery=partial(self.battery_callback, robot),
             )
 
-        subscribe_detection(self, on_detection=self.detection_callback)
-
-    def end_situation(
-        self, situation_id: int, *, request_id: str | None = None
-    ) -> PendingEndSituation:
-        """상황 종료 요청을 발행하고 두 식별자가 일치하는 응답을 기다린다."""
-        return self._end_situation_client.request_end(situation_id, request_id=request_id)
-
-    @property
-    def valid_tracks(self) -> tuple[DetectionTrack, ...]:
-        """최신 배열에서 유효한 현재 위치를 가진 항목을 반환한다."""
-        if self.latest_detection is None:
-            return ()
-        # 추적 상실이나 위치 미확인 항목의 상태는 원본 배열에서 계속 확인할 수 있다.
-        return tuple(
-            track for track in self.latest_detection["tracks"]
-            if track["position_valid"] and track["tracking_state"] != LOST
-        )
+        subscribe_amr_status(self, on_status=self.status_callback)
 
     def image_callback(self, robot: str, message: CompressedImage) -> None:
         """로봇별 최신 압축 영상을 저장한다."""
@@ -160,11 +141,17 @@ class AmrSubscriber(Node):
             self.get_logger().info(f"{ROBOT_TOPICS[robot].battery} 첫 메시지를 수신했습니다.")
         self.latest_battery[robot] = message
 
-    def detection_callback(self, message: DetectionSnapshot) -> None:
-        """검증된 탐지 상태를 저장한다. 미수신을 종료로 처리하지 않는다."""
-        if self.latest_detection is None:
-            self.get_logger().info(f"{DETECTION_TOPIC} 첫 탐지 메시지를 수신했습니다.")
-        self.latest_detection = message
+    def status_callback(self, topic: str, status: dict) -> None:
+        """로봇별 진행 상태와 전체 임무 상태를 각각 보관한다."""
+        if topic == MISSION_STATE_TOPIC:
+            if self.latest_mission_state is None:
+                self.get_logger().info(f"{topic} 첫 상태 메시지를 수신했습니다.")
+            self.latest_mission_state = status
+        else:
+            robot = status["robot"]
+            if robot not in self.latest_robot_status:
+                self.get_logger().info(f"{topic} 첫 상태 메시지를 수신했습니다.")
+            self.latest_robot_status[robot] = status
 
 
 def main(args: list[str] | None = None) -> None:

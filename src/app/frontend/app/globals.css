@@ -9,17 +9,6 @@
   --color-panel-border: #a8b7c5;
   --color-blueprint: #132636;
   --color-video: #131c2b;
-  --animate-site-alarm: site-alarm 1.35s ease-in-out infinite;
-  --animate-alarm-ring: alarm-ring 1.35s ease-out infinite;
-
-  @keyframes site-alarm {
-    50% { background-color: #b91c1c; border-color: #fca5a5; }
-  }
-
-  @keyframes alarm-ring {
-    from { r: 16px; opacity: .9; }
-    to { r: 31px; opacity: 0; }
-  }
 }
 
 @layer base {

@@ -1,10 +1,8 @@
 # VANGUARD TurtleBot ROS 2 인터페이스
 
-`robot2`, `robot8`의 장비 데이터와 CCTV 영상·탐지 상태를 구독하고, Task에서 CCTV에 상황 종료를 요청하는 ROS 2 Jazzy 패키지입니다.
+`robot2`, `robot8`의 장비 데이터와 AMR 작업 상태, `cam1`, `cam2`의 압축 영상 구독과 CCTV 상황 종료 요청을 제공하는 ROS 2 Jazzy 패키지입니다.
 
 ## 실행
-
-저장소 루트에서 ROS 2 Jazzy의 표준 메시지를 사용하는 `ament_python` 패키지를 빌드합니다.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -17,41 +15,21 @@ ros2 run vanguard_interface cam_sub
 ros2 run vanguard_interface amr_sub
 ```
 
-각 노드는 별도 터미널에서 실행하고 같은 빌드 환경을 불러옵니다. `cam_sub`는 상황 중에도 두 CCTV 영상을 계속 구독합니다. `amr_sub`는 두 로봇의 센서 데이터와 CCTV 탐지 상태를 구독합니다.
+각 노드는 별도 터미널에서 실행하고 같은 빌드 환경을 불러옵니다. 실시간 관제 화면과 저장 이력은 [기존 FastAPI의 관제 모드](../app/backend/README.md#ros-2-실시간-관제-및-저장)에서 확인할 수 있습니다.
 
-## CCTV 인터페이스
+## CCTV 영상
 
-| 이름 | 타입 | 방향 | 통신 설정 |
-|---|---|---|---|
-| `/cam1/rgb/compressed`, `/cam2/rgb/compressed` | `sensor_msgs/msg/CompressedImage` | CCTV → `cam_sub` | 최선형, 최신 1건, 휘발성 |
-| `/cam/detect` | `std_msgs/msg/String` (JSON) | CCTV → `cam_sub`, `amr_sub` | 신뢰성, 최신 1건, 휘발성 |
-| `/detecting/end_situation` | `std_msgs/msg/String` (JSON) | Task → CCTV | 신뢰성, 최신 10건, 휘발성 |
-| `/detecting/end_situation/response` | `std_msgs/msg/String` (JSON) | CCTV → Task | 신뢰성, 최신 10건, 휘발성 |
+`cam_sub`는 `/cam1/rgb/compressed`, `/cam2/rgb/compressed`를 `sensor_msgs/msg/CompressedImage`로 구독합니다. QoS는 `BEST_EFFORT`, `KEEP_LAST(1)`, `VOLATILE`입니다.
 
-`amr_sub.latest_detection`에서 검증된 JSON 객체의 `header`와 `tracks`를 읽을 수 있습니다. `amr_sub.valid_tracks`에는 `position_valid=true`이면서 `LOST` 상태가 아닌 위치만 포함됩니다. 유효하지 않은 위치의 추적 상태는 전체 배열에서 확인할 수 있습니다. 탐지 메시지가 끊겨도 상황 종료 여부는 정해지지 않습니다.
+## CCTV 상황 종료
 
-## 상황 종료 요청
+기존 노드에 `CctvClient(node)`를 연결한 다음 `await client.end_situation(situation_id, request_id=uuid4())`로 요청할 수 있습니다. 노드의 ROS 실행기와 호출 코드는 같은 비동기 이벤트 루프에서 실행합니다. 클라이언트는 `/detecting/end_situation`에 요청을 발행하고 `/detecting/end_situation/response`에서 요청 ID와 상황 ID가 일치하는 결과를 기다립니다. 양쪽 토픽은 `std_msgs/msg/String`에 JSON을 담아 `RELIABLE`, `KEEP_LAST(10)`, `VOLATILE`로 통신합니다.
 
-기존 `AmrSubscriber`에서는 운영자가 선택한 활성 상황 ID로 `node.end_situation(situation_id)`를 호출합니다. 다른 Task 노드에 통합할 때는 `EndSituationClient(node)`를 초기화 시 한 번 등록합니다. 응답 구독을 먼저 생성하므로 호출부는 ROS 노드 실행 중에 요청만 발행하면 됩니다.
+FastAPI는 도메인 `8`의 기존 관제 노드에 이 클라이언트를 연결합니다. 호출 방법은 [FastAPI 종료 API](../app/backend/README.md#cctv-상황-종료-요청)를 참고하세요.
 
-```python
-from vanguard_interface.task_client import EndSituationClient
+## AMR 인터페이스 규격
 
-end_situation_client = EndSituationClient(node)
-
-# 운영자가 선택한 활성 상황 ID로 요청한다.
-pending = end_situation_client.request_end(situation_id)
-pending.future.add_done_callback(handle_end_response)
-
-# 대기 시간 안에 응답이 없어서 재시도하기로 결정했을 때만 같은 식별자를 사용한다.
-end_situation_client.request_end(pending.situation_id, request_id=pending.request_id)
-```
-
-응답의 `request_id`와 `situation_id`가 모두 일치하면 `pending.future.result()`에서 `success`와 `message`를 읽을 수 있습니다. 요청을 포기할 경우 `pending.future.cancel()`로 로컬 대기를 정리합니다. 타임아웃과 재시도 횟수는 호출부에서 정합니다.
-
-CCTV 노드와 Task 노드의 이름은 달라도 됩니다. 양쪽의 전체 토픽 이름, 메시지 타입, 호환되는 통신 설정과 ROS 환경을 맞춥니다. 현재 요청 발행자와 응답 구독자는 기존 `amr_sub`에 등록되어 있습니다.
-
-## 로봇 토픽
+### 장비 데이터
 
 | 데이터 | robot2 | robot8 | 구독 타입 |
 |---|---|---|---|
@@ -59,38 +37,26 @@ CCTV 노드와 Task 노드의 이름은 달라도 됩니다. 양쪽의 전체 �
 | 오도메트리 | `/robot2/odom` | `/robot8/odom` | `nav_msgs/msg/Odometry` |
 | 배터리 | `/robot2/battery_state` | `/robot8/battery_state` | `sensor_msgs/msg/BatteryState` |
 
-로봇의 토픽 이름은 제공된 실기기 목록을 사용합니다. `Odometry.header.frame_id`를 위치의 기준으로 확인하고, `BatteryState.percentage`는 0부터 1 사이의 값으로 해석합니다.
+장비 데이터의 기본 구독 QoS는 `BEST_EFFORT`, `KEEP_LAST(5)`, `VOLATILE`입니다. 실제 발행 주기와 발행 측 QoS는 실기기 환경에서 확인합니다. 오도메트리는 `header.frame_id`를 함께 해석하고, 배터리의 `percentage`는 0부터 1 사이의 비율입니다.
 
-## 기존 FastAPI에 이벤트 저장
+### AMR 작업 상태
 
-`/events` 노드는 ROS 2 데이터를 구독하고 기존 FastAPI의 `POST /api/events`로 전송합니다. FastAPI는 기존 MongoDB 연결을 사용해 설정된 DB의 `events` 컬렉션에 저장합니다. 연결 URI에 DB 이름이 없으면 `vanguard.events`를 사용합니다.
+| 토픽 | 타입 | AMR 발행 주기 | 사용 용도 |
+|---|---|---|---|
+| `/robot2/tactical_status`, `/robot8/tactical_status` | `std_msgs/msg/String` (JSON) | 목표 5 Hz | 로봇별 준비 상태, 작업 진행, 지도 위치 |
+| `/swat/mission_state` | `std_msgs/msg/String` (JSON) | 목표 5 Hz | 전체 임무 상태, 모드, 로봇 목록 |
 
-기존 백엔드 서버를 실행하고, 별도 터미널에서 ROS 워크스페이스를 빌드해 이벤트 노드를 시작합니다.
+`amr_sub`와 FastAPI 관제 노드는 `RELIABLE`, `KEEP_LAST(10)`, `VOLATILE` QoS로 같은 상태 토픽을 구독합니다. `amr_sub`에서는 `latest_robot_status`와 `latest_mission_state`로 최신값을 읽을 수 있습니다.
+
+- 로봇별 상태는 `header`, `robot`, `task_id`, `state`, `ready`, `note`, `position_valid`를 사용합니다. `state`는 `0` 진행 중, `1` 작업 완료, `2` 실패, `3` 추가 작업 없음입니다.
+- `position_valid=true`인 현재 로봇 위치만 `map_x`, `map_y`, `map_yaw`로 읽습니다. 화면에는 표시 중인 지도와 위치의 좌표계가 같은 경우만 좌표가 나타납니다.
+- 전체 임무 상태에서는 `header`, `state`, `mode`, `robots`를 사용합니다.
+- 작업 상태를 처음 받은 로봇은 이후 해당 상태 토픽을 마지막으로 수신한 시각을 기준으로 연결을 판정합니다. **2초 동안 새 상태가 없으면 수신 중단**으로 표시합니다. 이 경우에도 배터리나 영상의 수신 여부는 각각 확인할 수 있습니다.
+
+FastAPI 관제 노드는 검증된 상태를 화면에 전달하고 기존 MongoDB `events` 컬렉션에 저장합니다. 저장한 이력과 CCTV 프레임은 관제의 **저장 이력**에서 조회합니다.
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-colcon build --packages-select vanguard_interface
-source install/setup.bash
-ros2 run vanguard_interface events
+ros2 topic info -v /robot2/tactical_status
+ros2 topic info -v /robot8/tactical_status
+ros2 topic info -v /swat/mission_state
 ```
-
-| 저장 대상 | 기본 동작 |
-|---|---|
-| `/cam/detect`와 상황 종료 요청·응답 | 수신한 탐지 스냅샷과 요청·응답 JSON을 기록합니다. |
-| `robot2`, `robot8`의 `odom`, `battery_state` | 수신한 메시지의 필드를 기록합니다. |
-| 두 CCTV와 두 로봇의 압축 영상 | 카메라별로 약 1초마다 프레임 시각, 포맷, 바이트 수를 기록합니다. |
-
-FastAPI 주소는 `api_url`로 지정합니다. 기본값은 `http://127.0.0.1:8000/api/events`입니다. 추가 토픽은 `extra_topics`에 `/토픽=패키지/msg/타입` 형식으로 쉼표로 구분해 넣습니다. 예를 들어 `--ros-args -p extra_topics:=/robot2/scan=sensor_msgs/msg/LaserScan`으로 지정할 수 있습니다.
-
-압축 영상 바이트까지 저장하려면 `--ros-args -p store_video_bytes:=true`를 사용합니다. 원본은 `payload.dataBase64`에 보관합니다. `video_interval_sec`와 `telemetry_interval_sec`를 각각 설정할 수 있고, 값을 `0.0`으로 두면 해당 종류의 수신 간격 제한을 해제합니다.
-
-HTTP 재시도 시 동일 이벤트 ID를 사용해 중복 저장을 방지합니다. 이벤트는 메모리에서 전송을 기다리므로 대기열이 찼거나 노드가 종료되면 미전송 데이터가 남을 수 있습니다. 전송 제한을 넘는 큰 이벤트는 로그에 남깁니다.
-
-## 실기기 목록에서 확인되지 않은 항목
-
-| 회의 메모의 항목 | 확인할 내용 |
-|---|---|
-| `/{cam}/link` | 현장 상태와 상황 해제 기준을 합의합니다. |
-| `/map` | 지도 발행자와 지도 용도를 확인합니다. |
-| `/robot2/plan`, `/robot8/plan` | 내비게이션 실행 환경에서 실제 계획 경로 토픽을 확인합니다. |
-| 배터리 10% 시 처리 | 저전력 시 동작은 담당 팀의 정책을 확인합니다. |

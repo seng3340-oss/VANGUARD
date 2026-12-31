@@ -1,9 +1,10 @@
 import asyncio
+import json
 import unittest
 from base64 import b64decode, b64encode
 from datetime import UTC, datetime
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from app.routers.events import event_image, list_events
@@ -29,6 +30,66 @@ def database():
 
 
 class MonitorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cctv_detection_distinguishes_expired_and_empty_snapshots(self):
+        monitor = Monitor(database(), lambda _: {})
+        self.assertIsNone(monitor.snapshot()["cctvDetection"])
+
+        tracks = [{"situation_id": 17, "tracking_state": state} for state in range(3)]
+        tracks[0].update({"global_id": 23, "position": {"x": 1.0, "y": 2.0}})
+        with patch("app.services.monitor.monotonic", return_value=100.0):
+            monitor.receive_cctv_detection(NS(data=json.dumps({"tracks": tracks})))
+            status = monitor.snapshot()["cctvDetection"]
+            self.assertEqual(status, {
+                "receivedAt": status["receivedAt"], "trackCount": 3, "situationIds": [17],
+                "tracking": 1, "occluded": 1, "lost": 1, "stale": False,
+            })
+
+        # 잘못된 데이터가 최신 수신 시각을 갱신하거나 기존 탐지 요약을 지우면 안 된다.
+        tracks[0]["tracking_state"] = True
+        with patch("app.services.monitor.monotonic", return_value=102.0):
+            monitor.receive_cctv_detection(NS(data=json.dumps({"tracks": tracks})))
+            self.assertEqual(monitor.snapshot()["cctvDetection"], {**status, "stale": True})
+            monitor.receive_cctv_detection(NS(data='{"tracks": []}'))
+
+        with patch("app.services.monitor.monotonic", return_value=110.0):
+            status = monitor.snapshot()["cctvDetection"]
+            self.assertEqual(status["trackCount"], 0)
+            self.assertEqual(status["situationIds"], [])
+            self.assertFalse(status["stale"])
+        self.assertTrue(monitor.archive.queue.empty())
+
+    async def test_amr_status_expires_independently_of_battery(self):
+        db = database()
+        monitor = Monitor(db, lambda _: {})
+        report = {
+            "robot": "robot2", "ready": True, "note": "작업 중", "position_valid": True,
+            "map_x": 2.0, "map_y": 1.0, "map_yaw": 0.7,
+        }
+        with patch("app.services.monitor.monotonic", return_value=100.0):
+            monitor.receive_amr_status("/robot2/tactical_status", report)
+            monitor.receive_amr_status("/swat/mission_state", {"state": "STANDBY", "mode": 0})
+
+        robot = monitor.robot_status("robot2", 101.9)
+        self.assertTrue(robot["connected"])
+        self.assertTrue(robot["ready"])
+        self.assertEqual(robot["task"], "작업 중")
+        self.assertEqual(robot["pose"], {"x": 2.0, "y": 1.0, "yaw": 0.7, "frame": "map"})
+
+        # 배터리가 새로 들어와도 오래된 작업 상태가 연결 상태로 돌아오지 않아야 한다.
+        with patch("app.services.monitor.monotonic", return_value=102.0):
+            monitor.receive_battery("robot2", "/robot2/battery_state", NS(percentage=0.5))
+            snapshot = monitor.snapshot()
+            await monitor.flush()
+        robot = snapshot["robots"][0]
+        self.assertFalse(robot["connected"])
+        self.assertIsNone(robot["ready"])
+        self.assertIsNone(robot["task"])
+        self.assertIsNone(robot["pose"])
+        self.assertEqual(robot["batteryPct"], 50.0)
+        self.assertIsNone(snapshot["mission"])
+        operations = db.amr_states.bulk_write.await_args.args[0]
+        self.assertIsNone(operations[0]._doc["$set"]["task"])
+
     async def test_two_live_images_are_archived_without_reencoding(self):
         db = database()
         monitor = Monitor(db, lambda _: {"frame_id": "camera"})

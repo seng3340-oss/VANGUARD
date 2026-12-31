@@ -34,6 +34,7 @@ export function RobotCard({ id, robot, onSelect }: {
       <div className="mt-[5px] flex items-center justify-between gap-1 font-mono text-[10px] text-slate-600">
         <span>갱신 <time>{robot.updatedAt !== null && Number.isFinite(robot.updatedAt) ? formatTime(robot.updatedAt) : "—"}</time></span>
         <span>영상 {robot.videoConnected === null ? "미수신" : robot.videoConnected ? "연결" : "수신 중단"}</span>
+        {robot.ready !== null && <span>준비 {robot.ready ? "완료" : "대기"}</span>}
         <span className="flex items-center gap-[5px]">배터리 <strong className="text-slate-700">{battery === null ? "—" : `${battery}%`}</strong>
           {battery !== null && <span className="h-[5px] w-[clamp(32px,5vw,70px)] overflow-hidden rounded-xs bg-slate-200" aria-hidden="true">
             <span className={`block h-full motion-safe:transition-[width] ${batteryColor}`} style={{ width: `${battery}%` }} />

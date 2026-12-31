@@ -2,7 +2,7 @@
 <package format="3">
   <name>vanguard_interface</name>
   <version>0.1.0</version>
-  <description>터틀봇과 CCTV 데이터 구독 및 상황 종료 요청을 제공한다.</description>
+  <description>터틀봇 데이터, CCTV 영상, AMR 작업 상태 구독을 제공한다.</description>
   <maintainer email="lee@todo.todo">Lee</maintainer>
   <license>TODO: License declaration</license>
 
@@ -11,9 +11,9 @@
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
 
-  <!-- 탐지 상태와 종료 요청·응답은 표준 문자열 토픽으로 전달한다. -->
+  <!-- AMR 작업 상태는 표준 문자열 토픽으로 전달된다. -->
   <exec_depend>std_msgs</exec_depend>
-  <!-- 추가 ROS 메시지의 타입을 불러오고 필드를 이벤트로 변환한다. -->
+  <!-- FastAPI의 ROS 관제 노드에서 표준 메시지 필드를 변환한다. -->
   <exec_depend>rosidl_runtime_py</exec_depend>
 
   <!-- 빌드 도구가 파이썬 패키지로 설치하도록 빌드 유형을 지정한다. -->
