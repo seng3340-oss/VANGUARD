@@ -6,7 +6,7 @@
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-select vanguard_interface
+colcon build --packages-up-to vanguard_interface
 source install/setup.bash
 ```
 
@@ -28,6 +28,24 @@ ros2 run vanguard_interface amr_sub
 FastAPI는 도메인 `8`의 기존 관제 노드에 이 클라이언트를 연결합니다. 호출 방법은 [FastAPI 종료 API](../app/backend/README.md#cctv-상황-종료-요청)를 참고하세요.
 
 ## AMR 인터페이스 규격
+
+### 순찰 시작·정지 요청
+
+`amr_pub`은 실행할 때 지정한 명령을 한 번 보냅니다. AMR 팀의 `swat_interfaces` 클라이언트를 사용하며, 각 토픽의 JSON 요청과 응답 타입은 `std_msgs/msg/String`입니다.
+
+| 명령 | 요청 토픽 | 응답 토픽 |
+| --- | --- | --- |
+| `start_patrol` | `/swat/start_patrol` | `/swat/start_patrol/response` |
+| `stop` | `/swat/stop` | `/swat/stop/response` |
+
+AMR과 같은 ROS 도메인과 검색 설정을 사용합니다.
+
+```bash
+ros2 run vanguard_interface amr_pub start_patrol
+ros2 run vanguard_interface amr_pub stop
+```
+
+응답에는 `request_id`, `success`, `message`가 들어갑니다. 명령 결과를 확인하지 못한 경우 출력된 UUID를 `--request-id`에 붙여 같은 요청을 다시 확인할 수 있습니다.
 
 ### 장비 데이터
 

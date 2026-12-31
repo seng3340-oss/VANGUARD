@@ -30,6 +30,22 @@ def database():
 
 
 class MonitorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_first_cctv_frame_saves_required_detection_field_without_overwriting_it(self):
+        db = database()
+        monitor = Monitor(db, lambda _: {})
+        monitor.receive_image("cctv1", "/cam1/rgb/compressed",
+                              NS(data=image([0, 100]), format="png", header=object()))
+
+        await monitor.flush()
+
+        operation, = db.cctv_states.bulk_write.await_args.args[0]
+        self.assertEqual(operation._filter, {"_id": "cam1"})
+        self.assertTrue(operation._upsert)
+        fields = operation._doc[0]["$set"]
+        self.assertTrue(fields["videoConnected"])
+        self.assertIsInstance(fields["lastVideoReceivedAt"], datetime)
+        self.assertEqual(fields["lastDetection"], {"$ifNull": ["$lastDetection", None]})
+
     async def test_cctv_detection_distinguishes_expired_and_empty_snapshots(self):
         monitor = Monitor(database(), lambda _: {})
         self.assertIsNone(monitor.snapshot()["cctvDetection"])
