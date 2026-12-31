@@ -52,20 +52,49 @@ src/vision/amr_camera/
 ├── test/
 │   └── test_amr_camera.py 단위 시험 26개
 ├── run_video.py           저장한 영상으로 실행
+├── requirements.txt       설치할 버전
 └── README.md
 ```
 
-## 실행
+## 설치 (AMR 노트북)
 
-Python 3.12 에서 확인했습니다. 모델 파일은 저장소에 올리지 않으므로 담당자에게 받습니다.
+아래 버전에서 확인했습니다. `requirements.txt`에 같은 버전이 적혀 있습니다.
+
+| 항목 | 확인한 버전 |
+|---|---|
+| 운영체제, ROS 2 | Ubuntu 24.04, Jazzy |
+| Python | 3.12 |
+| 그래픽카드 | RTX 5080 Laptop, 드라이버 580 |
+| torch, torchvision | 2.11.0, 0.26.0 (CUDA 12.8) |
+| ultralytics, rfdetr | 8.4.234, 1.13.1 |
+| opencv-python, numpy, pillow | 5.1.0.95, 2.5.4, 13.0.0 |
+
+ROS 2가 쓰는 시스템 Python과 섞이지 않게 가상환경에 설치합니다. 모델 파일은 저장소에 들어 있어 따로 받지 않습니다.
+
+```bash
+nvidia-smi    # 그래픽카드와 드라이버가 나오는지 먼저 확인
+
+cd src/vision/amr_camera
+python3 -m venv ~/venvs/amr_camera
+source ~/venvs/amr_camera/bin/activate
+pip install -r requirements.txt
+
+python -c "import torch; print(torch.cuda.is_available())"    # True 가 나와야 함
+```
+
+`False`가 나오면 그래픽카드 드라이버를 먼저 확인합니다.
+
+## 실행
 
 ```bash
 cd src/vision/amr_camera
-pip install ultralytics rfdetr opencv-python pytest
+source ~/venvs/amr_camera/bin/activate
 
-python -m pytest test
+env -u PYTHONPATH python -m pytest test    # 26 passed 가 나와야 함
 python run_video.py 영상.mp4 --out runs/확인
 ```
+
+`env -u PYTHONPATH`는 시험할 때만 ROS 2 설정을 빼는 것입니다. ROS 2를 켠 터미널에서 이것 없이 시험하면 `No module named 'lark'` 오류가 납니다.
 
 `runs/확인/result.mp4`에 상자와 수치(판정 시간, 신뢰도, 처리 시간, 선명도)를 그린 영상이, `summary.md`에 수치표가, `run.log`에 알림과 분기 지점이, `frames.jsonl`에 사진마다의 결과가 저장됩니다.
 
@@ -86,6 +115,31 @@ result.alert      # none, target_found(테러리스트 발견), gun_confirmed(�
 - 로봇마다 `Pipeline`을 하나씩 만듭니다. 모델은 같이 써도 됩니다.
 - 이름은 아래 클래스 표를 따릅니다.
 - 결과는 픽셀 위치입니다. 지도 좌표로 바꾸는 부분은 아직 없습니다.
+
+### ROS 2 노드에서 사진 받기
+
+ROS 2 Jazzy의 `cv_bridge`는 위 opencv 버전과 맞지 않아 `KeyError: 16` 오류가 납니다. `cv_bridge` 없이 아래처럼 바꿉니다.
+
+```python
+import cv2
+import numpy as np
+
+def to_rgb(msg):  # sensor_msgs/Image, bgr8 또는 rgb8
+    rows = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.step)
+    image = rows[:, :msg.width * 3].reshape(msg.height, msg.width, 3)
+    return image[..., ::-1].copy() if msg.encoding == "bgr8" else image.copy()
+
+def compressed_to_rgb(msg):  # sensor_msgs/CompressedImage
+    return cv2.cvtColor(cv2.imdecode(np.frombuffer(msg.data, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+```
+
+노드는 ROS 2를 켠 뒤 가상환경의 Python으로 실행해야 합니다.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ~/venvs/amr_camera/bin/activate
+python 노드파일.py
+```
 
 ## 클래스
 
