@@ -237,7 +237,7 @@ def fresh(search):
 
 
 def test_서_있을_때_이미_본_쪽을_보고_있으면_미확인_쪽으로_돈다(fresh, demo):
-    """형님 지시: 클리어하는 동안에는 잠깐 멈출 때라도 확인 안 된 영역을 본다."""
+    """팀 지시: 클리어하는 동안에는 잠깐 멈출 때라도 확인 안 된 영역을 본다."""
     p = fresh.free_spot(Pose(2.6, .8, 0.))
     fresh.look(p)
     yaw = fresh.idle_yaw(whole(fresh, demo), p)
