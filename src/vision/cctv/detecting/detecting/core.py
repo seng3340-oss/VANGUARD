@@ -3,6 +3,7 @@ from collections import deque, OrderedDict
 from dataclasses import dataclass
 import math
 import uuid
+from .pose_association import Person, Prop, Wrist, observe, FiveConsecutive, DEFAULT_MAX_DISTANCE_PX
 
 TRACKING, OCCLUDED, LOST = 0, 1, 2
 
@@ -21,6 +22,7 @@ class Track:
     ident: int
     box: tuple
     confidence: float
+    wrists: tuple[Wrist, ...] = ()
 
 def valid_box(box):
     """유한한 좌표이며 폭과 높이가 양수인 Bounding Box인지 확인한다."""
@@ -29,7 +31,7 @@ def valid_box(box):
 
 
 def nearest_track(tracks, objects):
-    """Distance from the highest-confidence object's center to a person's box."""
+    """Legacy BBox reference for regression tests only; not used by Session."""
     objects = [(box, conf) for box, conf in objects
                if valid_box(box) and math.isfinite(conf)]
     people = [t for t in tracks if valid_box(t.box)]
@@ -49,10 +51,14 @@ def nearest_track(tracks, objects):
 
 class Session:
     """One selection per situation; never automatically switches an ID."""
-    def __init__(self, lost_seconds=1., stale_seconds=.5, path_limit=300):
+    def __init__(self, lost_seconds=1., stale_seconds=.5, path_limit=300, *, pose_max_distance_px=DEFAULT_MAX_DISTANCE_PX):
         """상황의 상태, 제한된 경로 저장소, 종료 요청 캐시를 초기화한다."""
         if not 0 < stale_seconds <= lost_seconds or path_limit < 1:
             raise ValueError("invalid timeout/path limit")
+        if not math.isfinite(pose_max_distance_px) or pose_max_distance_px <= 0:
+            raise ValueError("pose_max_distance_px must be finite and positive")
+        self.pose_max_distance_px = float(pose_max_distance_px)
+        self.selection_distance_px = None
         self.lost_seconds, self.stale_seconds = lost_seconds, stale_seconds
         self.path = deque(maxlen=path_limit)
         self.active = None
@@ -66,21 +72,28 @@ class Session:
         self.cache = OrderedDict()
         self.used_ids = set()
         self.selection_armed = True
+        self.initial = FiveConsecutive()
+        self.selection_reason = "WAIT"
 
     def consider(self, tracks, objects, now, ns):
-        """Select once on the first object-detection frame of an idle episode."""
-        # 활성 상황이 존재하면 새 상황의 후보를 지정하지 않는다.
+        """Confirm one lab candidate from five consecutive Pose observations."""
         if self.active is not None:
             return None
         if not objects:
             self.selection_armed = True
-            return None
         if not self.selection_armed:
+            self.selection_reason = "WAIT_CLEAR"
+            self.selection_distance_px = None
             return None
-        self.selection_armed = False
-        selected = nearest_track(tracks, objects)
-        if selected is not None and self.start(selected.ident, now, ns, 0.0):
-            return selected.ident
+        observation = observe([Person(t.ident, t.box, t.wrists) for t in tracks],
+                              [Prop(box, conf) for box, conf in objects],
+                              max_distance=self.pose_max_distance_px)
+        self.selection_reason = observation.reason
+        self.selection_distance_px = observation.distance_px
+        selected = self.initial.step(observation)
+        if selected is not None and self.start(selected, now, ns, 0.0):
+            self.selection_reason = "SELECTED"
+            return selected
         return None
 
     def start(self, track_id, now, ns, confidence=1.):
@@ -144,6 +157,9 @@ class Session:
         if self.active is None or self.active[0] != situation_id:
             return False, "unknown or inactive situation"
         self.active, self.valid = None, False
+        self.initial.reset()
+        self.selection_reason = "WAIT_CLEAR"
+        self.selection_distance_px = None
         self.path.clear()
         return True, "situation ended"
 
@@ -172,4 +188,3 @@ class Session:
         if len(self.cache) > 256:
             self.cache.popitem(last=False)
         return dict(result)
-

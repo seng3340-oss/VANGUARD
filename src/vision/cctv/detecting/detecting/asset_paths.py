@@ -23,3 +23,7 @@ def asset_root():
 def asset_paths(root=None):
     root = asset_root() if root is None else Path(root)
     return {key: root / relative for key, relative in ASSET_FILES.items()}
+
+
+def default_pose_model():
+    return Path.home() / "ROKEY_Webcam/models/pretrained/yolo26s-pose.pt"

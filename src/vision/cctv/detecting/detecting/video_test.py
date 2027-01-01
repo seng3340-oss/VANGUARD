@@ -8,7 +8,8 @@ from time import perf_counter
 
 from .core import LOST, OCCLUDED, TRACKING, Session
 from .vision import Vision
-from .asset_paths import asset_paths
+from .pose_association import DEFAULT_MAX_DISTANCE_PX
+from .asset_paths import asset_paths, default_pose_model
 
 
 STATE_NAMES = {TRACKING: "TRACKING", OCCLUDED: "OCCLUDED", LOST: "LOST"}
@@ -44,11 +45,11 @@ def unit_conf(value):
     return number
 
 
-def run_video(vision, fps, report=None, max_frames=None, *, log=print):
+def run_video(vision, fps, report=None, max_frames=None, *, log=print, pose_max_distance_px=DEFAULT_MAX_DISTANCE_PX):
     """Process each decoded frame once, using the source's nominal FPS for timing."""
     if not math.isfinite(fps) or fps <= 0:
         raise ValueError("video FPS unavailable; specify --fps")
-    session = Session()
+    session = Session(pose_max_distance_px=pose_max_distance_px)
     frame_index = 0
     valid_frames = 0
     state = "WAIT_DETECTION"
@@ -87,11 +88,19 @@ def run_video(vision, fps, report=None, max_frames=None, *, log=print):
             record = dict(frame_index=frame_index, video_time_sec=now, state=state,
                           selected_track_id=track_id, person_count=len(tracks),
                           object_count=len(objects), position_valid=valid,
-                          processing_ms=round(elapsed_ms, 3), detection=snapshot)
+                          processing_ms=round(elapsed_ms, 3), detection=snapshot,
+                          selection_reason=session.selection_reason,
+                          initial_observation_count=session.initial.count,
+                          initial_distance_px=session.selection_distance_px if session.active is None or selected is not None else None,
+                          pose_max_distance_px=session.pose_max_distance_px)
             if getattr(vision, "map_display", None) is not None:
                 record["map_display"] = vision.map_display
             report.write(json.dumps(record, allow_nan=False) + "\n")
         label = f"VIDEO {now:.2f}s | {state} | ID {track_id if track_id is not None else '-'} | Q quit"
+        if session.active is None:
+            label += f"\n{session.selection_reason} {session.initial.count}/5"
+            if session.selection_distance_px is not None:
+                label += f" | d={session.selection_distance_px:.1f}/{session.pose_max_distance_px:g}px"
         displayed = vision.show(frame, tracks, objects, None if session.lost else session.active, status=label)
         frame_index += 1
         if not displayed:
@@ -111,7 +120,8 @@ def make_parser():
     parser = argparse.ArgumentParser(description="Replay a local video through the CCTV algorithm (no ROS).")
     parser.add_argument("--video", type=Path, required=True)
     packaged = asset_paths()
-    parser.add_argument("--person-model", type=Path, default=packaged["person_model"])
+    parser.add_argument("--person-model", "--pose-model", dest="person_model", type=Path, default=default_pose_model(),
+                        help="tested YOLO26s-Pose checkpoint (legacy option name retained)")
     parser.add_argument("--handgun-model", type=Path, default=packaged["handgun_model"])
     parser.add_argument("--calibration", type=Path, help="required with --map-yaml for map coordinates")
     parser.add_argument("--map-yaml", type=Path)
@@ -122,6 +132,8 @@ def make_parser():
     parser.add_argument("--person-conf", type=unit_conf, default=.1)
     parser.add_argument("--person-iou", type=unit_conf, default=.7)
     parser.add_argument("--object-conf", type=unit_conf, default=.35)
+    parser.add_argument("--pose-max-distance-px", type=positive, default=DEFAULT_MAX_DISTANCE_PX,
+                        help="initial wrist-to-prop center distance in source pixels")
     parser.add_argument("--fps", type=positive, help="override the video's nominal FPS")
     parser.add_argument("--no-gui", action="store_true")
     parser.add_argument("--report", type=Path, help="optional per-frame JSONL report")
@@ -158,7 +170,7 @@ def main(argv=None):
         if args.report:
             args.report.parent.mkdir(parents=True, exist_ok=True)
         with args.report.open("x", encoding="utf-8") if args.report else nullcontext(None) as report:
-            run_video(vision, fps, report, args.max_frames)
+            run_video(vision, fps, report, args.max_frames, pose_max_distance_px=args.pose_max_distance_px)
     finally:
         vision.close()
 

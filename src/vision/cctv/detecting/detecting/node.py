@@ -11,14 +11,16 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPo
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
 from .core import Session
-from .asset_paths import asset_paths
+from .pose_association import DEFAULT_MAX_DISTANCE_PX
+from .asset_paths import asset_paths, default_pose_model
 
 ASSETS = asset_paths()
 
 DEFAULTS = dict(mode="fake", interface="json", camera=2, device="0",
-                person_model=str(ASSETS["person_model"]), handgun_model=str(ASSETS["handgun_model"]),
+                person_model=str(default_pose_model()), handgun_model=str(ASSETS["handgun_model"]),
                 calibration=str(ASSETS["calibration"]), map_yaml=str(ASSETS["map_yaml"]), occlusion_roi="",
                 person_conf=.1, person_iou=.7, object_conf=.35,
+                pose_max_distance_px=DEFAULT_MAX_DISTANCE_PX,
                 confirm_geometry=False, allow_lab_network=False, show_gui=True)
 
 def qos(reliability, depth):
@@ -81,7 +83,7 @@ class Detecting(Node):
         # 작업자 스레드와 ROS 콜백이 공유 상태를 함께 수정하므로 동일한 lock을 사용한다.
         self.lock=threading.RLock()
         self.stop=threading.Event()
-        self.session=Session()
+        self.session=Session(pose_max_distance_px=self.p["pose_max_distance_px"])
         self.latest=None
         self.seq=0
         self.sent=0
@@ -197,12 +199,16 @@ class Detecting(Node):
                             self.get_logger().info(f"Selected person tracking ID {selected}")
                         token=self.session.active
                         eligible=None if self.session.lost else token
+                        status = ("LAB | INITIAL " + self.session.selection_reason +
+                                  f" {self.session.initial.count}/5") if token is None else None
+                        if status is not None and self.session.selection_distance_px is not None:
+                            status += f"\nd={self.session.selection_distance_px:.1f}/{self.session.pose_max_distance_px:g}px"
                     # 지도 처리는 lock 밖에서 수행하고 결과 적용 전 현재 상황이 동일한지 재확인한다.
                     chosen,xy=vision.measure(now,eligible,tracks)
                     with self.lock:
                         if self.session.active==token:
                             self.session.update(now,ns,chosen.ident if chosen else None,xy,chosen is not None)
-                    if not vision.show(frame,tracks,objects,eligible):
+                    if not vision.show(frame,tracks,objects,eligible,status=status):
                         break
         except Exception as exc:
             self.worker_error=str(exc)
@@ -259,4 +265,3 @@ def main(args=None):
             node.close()
             node.destroy_node()
         rclpy.try_shutdown()
-
