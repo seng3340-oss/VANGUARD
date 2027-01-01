@@ -3,7 +3,48 @@ from pathlib import Path
 import math
 import tempfile
 from .core import Track, valid_box
+from .pose_association import Wrist, WRIST_CONFIDENCE
 from .map_core import Floor, MetricEstimator, sha
+
+def pose_tracks(result):
+    """Keep tracker IDs and COCO keypoints aligned by model result row."""
+    b = result.boxes
+    if b is None or b.id is None:
+        return []
+    ids = b.id.cpu().tolist()
+    boxes = b.xyxy.cpu().tolist()
+    confs = b.conf.cpu().tolist()
+    k = result.keypoints
+    data = k.data.cpu().tolist() if k is not None else []
+    if len(ids) != len(boxes) or len(ids) != len(confs) or (data and len(data) != len(ids)):
+        raise RuntimeError("Track/keypoint row mismatch")
+    tracks = []
+    for j, (ident, box, conf) in enumerate(zip(ids, boxes, confs)):
+        if not (math.isfinite(ident) and ident >= 0 and int(ident) == ident and
+                valid_box(box) and math.isfinite(conf)):
+            continue
+        wrists = []
+        if data and len(data[j]) >= 11:
+            for idx, side in ((9, "L"), (10, "R")):
+                row = data[j][idx]
+                if len(row) >= 3:
+                    wrists.append(Wrist(float(row[0]), float(row[1]), float(row[2]), side))
+        tracks.append(Track(int(ident), tuple(box), conf, tuple(wrists)))
+    return tracks
+
+
+def wrist_markers(wrists, width, height):
+    """Return drawable COCO wrist markers; never draw missing (0,0) points."""
+    for w in wrists:
+        if not (math.isfinite(w.x) and math.isfinite(w.y) and math.isfinite(w.confidence)):
+            continue
+        if not (0 <= w.x < width and 0 <= w.y < height and 0 < w.confidence <= 1):
+            continue
+        if w.x == 0 and w.y == 0:
+            continue
+        yield (int(w.x), int(w.y)), w.side or "?", w.confidence, w.confidence >= WRIST_CONFIDENCE
+
+
 
 class Vision:
     """카메라 입력, 모델 추론, 지도 투영 및 로컬 시각화를 담당하는 모듈."""
@@ -24,19 +65,19 @@ class Vision:
         for name in ("person_model", "handgun_model"):
             if not Path(p[name]).is_file():
                 raise FileNotFoundError(p[name])
-        if sha(p["person_model"]) != "a6d74eadcf034257640df73f60ac917f8423746b9c4c9dcb3651a037bb7d0fd9":
-            raise ValueError("person model differs from tested CrowdHuman V2 E50")
+        if sha(p["person_model"]) != "a083adb42303728ae14c4bd6bd56d80da46f82fb2564dbd6f31dcc92ea321646":
+            raise ValueError("person model differs from tested YOLO26s-Pose R1")
         if sha(p["handgun_model"]) != "70de2cb1875c85cfe373d6dea6d1a6a6e83b45652ae919032a8a6d4f68361933":
             raise ValueError("handgun model differs from the supplied E50 best.pt")
         self.person, self.handgun = YOLO(p["person_model"]), YOLO(p["handgun_model"])
-        if str(self.person.names[0]).lower() != "person":
-            raise ValueError("person model class 0 must be person")
-        if len(self.handgun.names) != 1:
+        if self.person.task != "pose" or str(self.person.names[0]).lower() != "person":
+            raise ValueError("person model must be Pose with class 0 person")
+        if self.handgun.task != "detect" or len(self.handgun.names) != 1:
             raise ValueError("expected single-class handgun model")
         self.tmp = tempfile.TemporaryDirectory()
         # 설치된 라이브러리 기본 설정에 기존 프로젝트 설정만 덮어쓴다.
         cfg = yaml.safe_load((Path(ultralytics.__file__).parent/"cfg/trackers/botsort.yaml").read_text())
-        cfg.update(track_high_thresh=.35, new_track_thresh=.45)
+        cfg.update(track_high_thresh=.35, new_track_thresh=.45, with_reid=False)
         self.cfg = str(Path(self.tmp.name)/"bot_t3.yaml")
         Path(self.cfg).write_text(yaml.safe_dump(cfg))
         self.cap = self.open_capture()
@@ -74,18 +115,18 @@ class Vision:
     def infer(self,frame):
         """동일 영상에서 사람 추적 및 모형 물체 검출 결과를 각각 반환한다."""
         opts=dict(imgsz=640,device=self.p["device"],verbose=False)
-        b=self.person.track(frame,persist=True,tracker=self.cfg,classes=[0],
-                            conf=self.p["person_conf"],iou=self.p["person_iou"],**opts)[0].boxes
-        tracks=[]
-        if b is not None and b.id is not None:
-            for ident,box,conf in zip(b.id.int().cpu().tolist(),b.xyxy.cpu().tolist(),b.conf.cpu().tolist()):
-                if valid_box(box) and math.isfinite(conf):
-                    tracks.append(Track(ident,tuple(box),conf))
+        result=self.person.track(frame,persist=True,tracker=self.cfg,classes=[0],
+                                 conf=self.p["person_conf"],iou=self.p["person_iou"],**opts)[0]
+        tracks=pose_tracks(result)
         if len({t.ident for t in tracks}) != len(tracks):
             raise RuntimeError("duplicate track ID")
         g=self.handgun.predict(frame,conf=self.p["object_conf"],**opts)[0].boxes
-        objects=[] if g is None else [(tuple(box),conf) for box,conf in zip(g.xyxy.cpu().tolist(),g.conf.cpu().tolist())
-                                        if valid_box(box) and math.isfinite(conf)]
+        objects=[]
+        if g is not None:
+            boxes, confs = g.xyxy.cpu().tolist(), g.conf.cpu().tolist()
+            if len(boxes) != len(confs):
+                raise RuntimeError("Prop box/confidence row mismatch")
+            objects=[(tuple(box),conf) for box,conf in zip(boxes,confs)]
         return tracks,objects
 
     def measure(self, now, active, tracks):
@@ -129,11 +170,28 @@ class Vision:
             col=(0,200,0) if active and t.ident==active[1] else (255,140,0)
             cv.rectangle(image,(x1,y1),(x2,y2),col,2)
             cv.putText(image,f"person {t.ident}" + (" SELECTED" if active and t.ident==active[1] else ""),(x1,max(12,y1-3)),cv.FONT_HERSHEY_SIMPLEX,.45,col,1)
+            h,width=image.shape[:2]
+            for (x,y),side,conf,valid in wrist_markers(t.wrists,width,h):
+                color=(255,220,0) if side=="L" else (220,0,255)
+                if not valid:
+                    color=(160,160,160)
+                cv.circle(image,(x,y),6,(0,0,0),2)
+                cv.circle(image,(x,y),4,color,-1 if valid else 1)
+                label=f"{side} {conf:.2f}"
+                tx=max(0,min(x+7,width-65))
+                ty=max(12,y-7)
+                cv.putText(image,label,(tx,ty),cv.FONT_HERSHEY_SIMPLEX,.4,(0,0,0),3)
+                cv.putText(image,label,(tx,ty),cv.FONT_HERSHEY_SIMPLEX,.4,color,1)
         for box,conf in objects:
+            if not valid_box(box) or not math.isfinite(conf):
+                continue
             x1,y1,x2,y2=map(int,box)
             cv.rectangle(image,(x1,y1),(x2,y2),(0,160,255),2)
             cv.putText(image,f"object candidate {conf:.2f}",(x1,max(12,y1-3)),cv.FONT_HERSHEY_SIMPLEX,.45,(0,160,255),1)
-        cv.putText(image,status or "LAB ONLY | automatic selection | Q quit",(8,18),cv.FONT_HERSHEY_SIMPLEX,.44,(0,0,255),1)
+        for i,line in enumerate((status or "LAB ONLY | automatic selection | Q quit").splitlines()):
+            xy=(8,18+i*17)
+            cv.putText(image,line,xy,cv.FONT_HERSHEY_SIMPLEX,.44,(0,0,0),3)
+            cv.putText(image,line,xy,cv.FONT_HERSHEY_SIMPLEX,.44,(255,255,255),1)
         cv.imshow("CCTV lab",image)
         if self.floor is None:
             return cv.waitKey(1)&255 not in (ord("q"),27)
@@ -164,4 +222,3 @@ class Vision:
                 self.cv.destroyAllWindows()
             except self.cv.error:
                 pass
-
