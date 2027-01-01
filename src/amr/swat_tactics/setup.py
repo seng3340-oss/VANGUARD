@@ -22,5 +22,6 @@ setup(
         'nav_starter = swat_tactics.nodes.nav_starter_node:main',
         'show_site = swat_tactics.nodes.show_site_node:main',
         'map_merger = swat_tactics.nodes.map_merger_node:main',
+        'amr_detector = swat_tactics.nodes.amr_detector_node:main',
     ]},
 )

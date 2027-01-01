@@ -1,13 +1,12 @@
-import { cameras, devices, hasDeviceIssue, isRobot, robots, type ChannelId, type PsimState } from "../psim-state";
+import { deviceInfo, hasDeviceIssue, isRobot, robots, type ChannelId, type PsimState } from "../psim-state";
 import { CloseButton, StatusDot } from "../ui";
-
-const deviceGroups = [[cameras, "고정 CCTV"], [robots, "AMR"]] as const;
 
 export function DeviceTree({ state, onSelect, onClose }: {
   state: PsimState;
   onSelect: (id: ChannelId) => void;
   onClose: () => void;
 }) {
+  const deviceGroups = [[state.cameras, "고정 CCTV"], [robots, "AMR"]] as const;
   return (
     <aside id="device-tree" aria-label="장비 목록"
       className="absolute inset-y-2.5 left-2.5 z-10 flex w-56 max-w-[calc(100%-20px)] flex-col rounded-xs border border-slate-400 bg-white/98 shadow-lg">
@@ -27,7 +26,7 @@ export function DeviceTree({ state, onSelect, onClose }: {
                   className="flex min-h-6 items-center justify-between gap-1 rounded-xs px-2 py-1 text-left hover:bg-sky-100"
                   onClick={() => onSelect(id)}>
                   <span className="inline-flex items-center gap-[5px]">
-                    <StatusDot tone={hasDeviceIssue(state, id) ? "danger" : "online"} />{devices[id].name}
+                    <StatusDot tone={hasDeviceIssue(state, id) ? "danger" : "online"} />{deviceInfo(id).name}
                   </span>
                   <small className="text-slate-600">{label}</small>
                 </button>

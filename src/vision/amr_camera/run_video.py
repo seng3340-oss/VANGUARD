@@ -1,6 +1,6 @@
 """저장한 영상으로 전체 과정을 확인한다. 로봇 없이 실행할 수 있다.
 
-python run_video.py 영상.mp4 --objects 1차모델.pt --gun 총모델.pth --out runs/확인
+python run_video.py 영상.mp4 --out runs/확인
 결과: summary.md (수치표), run.log (판단이 바뀐 순간), frames.jsonl (사진마다 한 줄), result.mp4 (상자와 수치를 그린 영상)
 """
 import argparse
@@ -17,6 +17,8 @@ from amr_camera.settings import IMAGE_SIZE
 from video_check.event_log import EventLog
 from video_check.panel import Panel
 from video_check.totals import Totals
+
+MODELS = Path(__file__).parent / "models"
 
 
 def box_row(box):
@@ -42,8 +44,8 @@ def result_row(number, result, ms):
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", type=Path)
-    parser.add_argument("--objects", type=Path, required=True, help="1차 모델 (YOLO11s)")
-    parser.add_argument("--gun", type=Path, required=True, help="총 모델 (RF-DETR-S)")
+    parser.add_argument("--objects", type=Path, default=MODELS / "objects_yolo11s.pt", help="1차 모델 (YOLO11s)")
+    parser.add_argument("--gun", type=Path, default=MODELS / "gun_rfdetr_s.pth", help="총 모델 (RF-DETR-S)")
     parser.add_argument("--out", type=Path, default=Path("runs/video"))
     return parser.parse_args()
 

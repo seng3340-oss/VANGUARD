@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { RobotCard } from "../amr/robot-card";
 import { CameraTile } from "../cameras/camera-tile";
-import { devices, isRobot, type ChannelId, type PsimState } from "../psim-state";
+import { deviceInfo, isRobot, type ChannelId, type PsimState } from "../psim-state";
 import { CloseButton } from "../ui";
 
 export type Preview = { channel: ChannelId; marker: SVGGElement };
@@ -15,7 +15,7 @@ export function DevicePreview({ preview, state, onClose, onEnter, onLeave }: {
 }) {
   const panel = useRef<HTMLElement>(null);
   const { channel, marker } = preview;
-  const device = devices[channel];
+  const device = deviceInfo(channel);
   const pose = isRobot(channel) ? state.robots[channel].pose : null;
 
   useLayoutEffect(() => {
@@ -59,7 +59,7 @@ export function DevicePreview({ preview, state, onClose, onEnter, onLeave }: {
         <strong>{device.name} · {device.zone}</strong>
         <CloseButton label="미리보기 닫기" onClick={onClose} />
       </div>
-      <CameraTile id={channel} video={state.videos[channel]} variant="preview" />
+      <CameraTile id={channel} state={state} variant="preview" />
       {isRobot(channel) && <RobotCard id={channel} robot={state.robots[channel]} />}
     </aside>
   );

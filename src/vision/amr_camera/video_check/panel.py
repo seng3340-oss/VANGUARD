@@ -18,7 +18,7 @@ COLORS = {  # RGB
     "terrorist": (0, 220, 0),
     "hostage": (255, 90, 180),
     "bomb": (255, 230, 0),
-    "dangerous_item": (230, 40, 40),
+    "hazard": (230, 40, 40),
     "box": (0, 180, 230),
     "gun": (255, 0, 0),
 }

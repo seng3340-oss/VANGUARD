@@ -1,46 +1,46 @@
 import { useEffect, useState } from "react";
 import {
-  channels, robots, type AuditEvent, type ChannelId, type FloorMap,
+  isRobot, robots, type CctvDetection, type ChannelId, type FloorMap,
   type PsimState, type RobotId, type RobotState, type VideoState,
 } from "./psim-state";
 
 export const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
-type RobotMessage = Pick<RobotState, "connected" | "task" | "videoConnected" | "motion" | "pose"> & {
+type RobotMessage = Pick<RobotState, "connected" | "task" | "ready" | "videoConnected" | "motion" | "pose"> & {
   robot: RobotId;
   batteryPct: number | null;
   updatedAt: string | null;
 };
-type Detection = { receivedAt: string; tracks: { situation_id: number; global_id: number }[] };
 type StatusMessage = {
   type: "status";
+  videoIds: ChannelId[];
   robots: RobotMessage[];
   videos: Partial<Record<ChannelId, { connected: boolean; receivedAt: string }>>;
-  detection: Detection | null;
+  cctvDetection?: (Omit<CctvDetection, "receivedAt"> & { receivedAt: string }) | null;
   archive: PsimState["archive"];
 };
 type MonitorMessage = StatusMessage | { type: "map"; map: FloorMap | null } | { type: "unavailable" };
 type Phase = "connecting" | "ready" | "error";
 
 const missingRobot: RobotState = {
-  connected: false, task: null, battery: null, updatedAt: null, videoConnected: null, motion: null, pose: null,
+  connected: false, task: null, ready: null, battery: null, updatedAt: null, videoConnected: null,
+  motion: null, pose: null,
 };
 
-export function useLiveMonitor(acknowledged: string | null) {
+export function useLiveMonitor() {
   const [status, setStatus] = useState<StatusMessage | null>(null);
   const [map, setMap] = useState<FloorMap | null>(null);
   const [phase, setPhase] = useState<Phase>("connecting");
   const [urls, setUrls] = useState<Partial<Record<ChannelId, string>>>({});
-  const [events, setEvents] = useState<AuditEvent[]>([]);
 
   useEffect(() => {
     let socket: WebSocket;
+    let channels: readonly ChannelId[] = [];
     let retry: number | undefined;
     let initialFrameTimer: number | undefined;
     let animationFrame: number | undefined;
     let stopped = false;
-    let activeDetection: string | null = null;
-    const frames: Partial<Record<ChannelId, { url: string; previous?: string }>> = {};
+    const frames: Record<string, { url: string; previous?: string }> = {};
 
     function clearFrames() {
       window.cancelAnimationFrame(animationFrame ?? 0);
@@ -67,19 +67,9 @@ export function useLiveMonitor(acknowledged: string | null) {
           if (message.type === "status") {
             window.clearTimeout(initialFrameTimer);
             setPhase("ready");
+            // 영상 패킷 첫 바이트는 이 연결에서 서버가 보낸 채널 목록의 인덱스다.
+            channels = message.videoIds;
             setStatus(message);
-
-            const detection = message.detection;
-            const track = detection?.tracks[0];
-            const id = track ? `cctv1-${track.situation_id}-${track.global_id}` : null;
-            if (detection && id && activeDetection !== id) {
-              const entry: AuditEvent = {
-                id, source: "cctv1", message: "CCTV 탐지 수신",
-                timestamp: Date.parse(detection.receivedAt), warning: true,
-              };
-              setEvents((previous) => [entry, ...previous.filter((event) => event.id !== id)].slice(0, 5));
-            }
-            activeDetection = id;
           } else if (message.type === "map") {
             setMap(message.map);
           } else {
@@ -113,7 +103,6 @@ export function useLiveMonitor(acknowledged: string | null) {
         setMap(null);
         setStatus(null);
         setPhase("error");
-        activeDetection = null;
         retry = window.setTimeout(connect, 1500);
       };
     }
@@ -132,11 +121,13 @@ export function useLiveMonitor(acknowledged: string | null) {
     const live = status?.robots.find((item) => item.robot === robot);
     if (!live) return [robot, missingRobot];
     return [robot, {
-      connected: live.connected, task: live.task, battery: live.batteryPct, videoConnected: live.videoConnected,
+      connected: live.connected, task: live.task, ready: live.ready ?? null,
+      battery: live.batteryPct, videoConnected: live.videoConnected,
       updatedAt: live.updatedAt ? Date.parse(live.updatedAt) : null, pose: live.pose, motion: live.motion,
     }];
   })) as Record<RobotId, RobotState>;
 
+  const channels = status?.videoIds ?? robots;
   const videos = Object.fromEntries(channels.map((id) => {
     const incoming = status?.videos[id];
     return [id, {
@@ -146,12 +137,11 @@ export function useLiveMonitor(acknowledged: string | null) {
     }];
   })) as Record<ChannelId, VideoState>;
 
-  const track = status?.detection?.tracks[0];
-  const alarmId = track ? `cctv1-${track.situation_id}-${track.global_id}` : null;
-  const event = alarmId ? events.find(({ id }) => id === alarmId) : undefined;
+  const detection = status?.cctvDetection;
   const state: PsimState = {
-    robots: statuses, videos, map, events,
-    alarm: event ? { ...event, acknowledged: acknowledged === event.id } : null,
+    channels, cameras: channels.filter((id) => !isRobot(id)),
+    robots: statuses, videos, map,
+    cctvDetection: detection ? { ...detection, receivedAt: Date.parse(detection.receivedAt) } : null,
     archive: status?.archive ?? { retrying: false, dropped: 0 },
   };
   return { state, phase };

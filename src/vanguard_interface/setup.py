@@ -14,17 +14,17 @@ setup(
         ("share/ament_index/resource_index/packages", [f"resource/{package_name}"]),
         (f"share/{package_name}", ["package.xml"]),
     ],
-    # ROS 메시지와 구독에 필요한 의존성은 패키지 명세 파일에 선언한다.
+    # ROS 메시지와 통신에 필요한 의존성은 패키지 명세 파일에 선언한다.
     install_requires=["setuptools"],
     maintainer="Lee",
     maintainer_email="lee@todo.todo",
-    description="터틀봇과 CCTV 데이터 구독 및 상황 종료 요청을 제공한다.",
+    description="터틀봇 데이터, CCTV 영상, AMR 상태 구독과 AMR 명령 발행을 제공한다.",
     license="TODO: License declaration",
     entry_points={
         "console_scripts": [
             "cam_sub = vanguard_interface.cam_sub:main",
             "amr_sub = vanguard_interface.amr_sub:main",
-            "events = vanguard_interface.events:main",
+            "amr_pub = vanguard_interface.amr_pub:main",
         ],
     },
 )
