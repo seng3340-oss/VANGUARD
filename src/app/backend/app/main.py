@@ -44,12 +44,13 @@ app.include_router(robots_router)
 app.include_router(events_router)
 app.include_router(monitor_router)
 
-# 브라우저에서 포트 3000으로 띄운 Next.js가 포트 8000의 API를 읽을 수 있도록
-# 등록된 로컬 프런트엔드 주소의 교차 출처 GET 요청을 허용한다.
+# 관제 영상 조회와 제어 요청 모두 등록된 프런트엔드 주소만 허용한다.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
-    allow_methods=["GET"],
+    # 관제 조회는 GET, 상황 발생·종료 버튼은 JSON POST로 요청한다.
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 

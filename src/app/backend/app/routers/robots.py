@@ -1,7 +1,10 @@
+from time import monotonic
+
 from fastapi import APIRouter, HTTPException, Request
 from pymongo.errors import PyMongoError
 
 from app.schemas.robot_status import RobotStatus
+from app.services.monitor import AMR_IDS
 
 
 # 접두사와 아래 경로를 합쳐 GET /api/robots/status를 만든다.
@@ -11,19 +14,29 @@ router = APIRouter(prefix="/api/robots", tags=["Robots"])
 
 @router.get("/status", response_model=list[RobotStatus])
 async def get_robot_status(request: Request):
-    # 애플리케이션 시작 시 만든 클라이언트를 재사용한다.
-    # 연결 URI에 DB 이름이 있으면 그 이름을 사용하고, 없으면 vanguard에서 읽는다.
+    # 장비 등록 문서에는 이름과 모델만 허용된다. 최신 배터리와 연결 여부는
+    # WebSocket과 같은 캐시를 읽어 토픽별 만료 시간이 두 API에서 일치하게 한다.
+    monitor = request.app.state.monitor
+    if monitor is not None:
+        now = monotonic()
+        # 응답 모델이 _id를 robot으로 변환하고 실시간 화면에만 필요한 내부 필드는 제외한다.
+        return [{"_id": robot, **monitor.robot_status(robot, now)} for robot in AMR_IDS]
+
+    # 조회 전용으로 실행한 서버에서는 가장 최근에 관측한 작업과 시각까지만 복원한다.
+    # 과거 작업을 현재 배터리나 영상 연결 상태로 해석하지 않도록 실시간 필드는 null로 둔다.
     database = request.state.mongo_client.get_default_database(default="vanguard")
     try:
-        # 관제 화면에 표시되는 두 로봇의 현재 상태 문서를 amr_states에서 조회한다.
-        # find의 첫 인자는 문서 필터이고, 두 번째 인자는 응답에 필요한 필드만 읽는 투영이다.
-        # MongoDB는 이 필드 목록에 _id를 기본으로 포함하며, 응답 모델은 이를 robot으로 변환한다.
-        # 문서가 없으면 목록에서 빠지고, 저장된 필드가 비어 있으면 응답에 null로 전달된다.
-        return await database.amr_states.find(
-            {"_id": {"$in": ["robot2", "robot8"]}},
-            {"task": 1, "batteryPct": 1, "updatedAt": 1, "videoConnected": 1},
-        ).to_list()
+        rows = await database.robots.find({"_id": {"$in": list(AMR_IDS)}}).to_list()
+        for robot in rows:
+            task = await database.robot_tasks.find_one(
+                {"robotId": robot["_id"]}, sort=[("startedAt", -1), ("_id", -1)]
+            )
+            if task:
+                position = await database.robot_positions.find_one(
+                    {"taskId": task["_id"]}, {"receivedAt": 1}, sort=[("receivedAt", -1)]
+                )
+                robot["task"] = task["taskName"]
+                robot["updatedAt"] = position["receivedAt"] if position else task["startedAt"]
+        return rows
     except PyMongoError as error:
-        # 조회 오류는 서비스 일시 불가를 뜻하는 HTTP 503으로 전달한다.
-        # 브라우저에는 짧은 메시지만 보내고 원래 예외는 서버에서 원인을 추적할 수 있도록 연결한다.
         raise HTTPException(status_code=503, detail="Robot status unavailable") from error

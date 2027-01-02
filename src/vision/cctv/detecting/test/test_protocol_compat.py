@@ -13,6 +13,7 @@ from threading import RLock
 from time import monotonic
 from types import SimpleNamespace as NS
 import unittest
+from unittest.mock import Mock
 from uuid import uuid4
 
 from detecting.core import Session, TRACKING, OCCLUDED, LOST
@@ -55,7 +56,11 @@ class ProtocolCompatibility(unittest.IsolatedAsyncioTestCase):
         # Synthetic situation only: no camera, model, association or physical output.
         self.assertTrue(self.s.start(7, 0., 100))
         self.sid = self.s.active[0]
-        self.receiver = NS(cctv_detection=None)
+        self.receiver = NS(
+            cctv_detection=None,
+            situations=NS(ending=None, observe=Mock()),
+            reported_situation=None,
+        )
         self.published = []
         self.responses = []
 

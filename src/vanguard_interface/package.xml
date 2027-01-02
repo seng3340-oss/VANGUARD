@@ -2,11 +2,13 @@
 <package format="3">
   <name>vanguard_interface</name>
   <version>0.1.0</version>
-  <description>터틀봇 데이터, CCTV 영상, AMR 상태 구독과 AMR 명령 발행을 제공한다.</description>
+  <description>AMR과 CCTV 구독, 제어 클라이언트, CCTV 상황 발생·종료 명령을 제공한다.</description>
   <maintainer email="lee@todo.todo">Lee</maintainer>
   <license>TODO: License declaration</license>
 
   <!-- 기존 노드에 구독을 등록하고 영상, 배터리, 오도메트리 메시지를 읽는 데 필요한 의존성이다. -->
+  <!-- 기존 Python 클라이언트가 상황 발생 서비스를 호출할 때 사용하는 공통 규격이다. -->
+  <exec_depend>vanguard_msgs</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>

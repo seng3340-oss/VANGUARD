@@ -28,6 +28,7 @@ flowchart LR
 | 순찰 시작 | `/swat/start_patrol` | 요청·응답 토픽 한 쌍, 같은 이름의 Trigger 서비스도 제공 | `amr_pub start_patrol`은 토픽 사용 |
 | 정지 | `/swat/stop` | 요청·응답 토픽 한 쌍, 같은 이름의 Trigger 서비스도 제공 | `amr_pub stop`은 토픽 사용 |
 | 좌표 출동 | `/swat/declare_emergency` | 요청·응답 토픽 한 쌍 | AMR 패키지의 `swat_interfaces command`에서 지원. `amr_pub`의 선택지는 순찰과 정지 두 개 |
+| CCTV 상황 발생 | `/detecting/start_situation` | `vanguard_msgs/srv/StartSituation` 서비스 | CctvClient가 화면에서 선택한 ID로 요청한다. |
 | CCTV 상황 종료 | `/detecting/end_situation` | 기본 JSON 모드는 요청·응답 토픽 한 쌍. 선택형 typed 모드는 서비스 | FastAPI의 CctvClient는 JSON 토픽 사용 |
 | 경로 이동·회전 | `/{r}/navigate_to_pose`, `/{r}/follow_path`, `/{r}/spin` | Nav2 액션 | 각 로봇의 tactical_search가 호출 |
 
@@ -85,9 +86,12 @@ flowchart LR
 | `/swat/start_patrol` | 서비스 | `std_srvs/srv/Trigger` | ROS 서비스 클라이언트 → mission_manager | 빈 요청 → bool success, string message |
 | `/swat/stop` | 서비스 | `std_srvs/srv/Trigger` | ROS 서비스 클라이언트 → mission_manager | 빈 요청 → bool success, string message |
 | `/cam/detect` | 토픽, typed 설정 | `detecting_interfaces/msg/ThreatTrackArray` | detecting → typed 구독자 | header, tracks[] |
+| `/detecting/start_situation` | 서비스, 두 모드 공통 | `vanguard_msgs/srv/StartSituation` | CctvClient → detecting | uint64 situation_id → bool success, string message, uint64 situation_id, geometry_msgs/PointStamped position |
 | `/detecting/end_situation` | 서비스, typed 설정 | `detecting_interfaces/srv/EndSituation` | typed 클라이언트 → detecting | situation_id → success, message |
 
 AMR의 두 Trigger 서비스는 JSON 명령 토픽과 함께 등록된다. CCTV는 `interface=json`이 기본이며 `interface=typed`로 시작하면 탐지와 종료의 타입이 바뀐다. FastAPI는 JSON 모드와 연결된다. typed 모드에 필요한 `detecting_interfaces` 정의는 별도 설치가 필요하다.
+
+**상황 발생** · [StartSituation.srv](../src/vanguard_msgs/srv/StartSituation.srv)를 사용한다. 성공하면 주기 탐지를 멈추고 마지막으로 발행된 `position_valid=true`인 **최종 메시지**의 지도 좌표를 반환한다. `position.header.frame_id`는 `map`, `position.header.stamp`는 `tracks[0].last_seen`, `position.point`는 `tracks[0].position`과 같다. 최종 메시지의 좌표가 무효라면 오류를 반환하고 탐지를 계속한다. 동일 ID로 다시 호출하면 확정값은 유지된다. 압축 영상은 계속 발행한다.
 
 ### 2.4 CCTV 탐지 JSON
 
@@ -202,13 +206,14 @@ Nav2 액션은 비동기로 목표를 보내고 수락 여부와 결과 상태�
 | `/api/robots/status` | HTTP GET | JSON RobotStatus[] | 저장된 robot2, robot8 상태 |
 | `/api/events` | HTTP GET | JSON | topic, start, end, after, after_id, limit으로 저장 이력 조회. limit 기본 60, 최대 120. events[], hasMore 반환 |
 | `/api/events/{event_id}/image` | HTTP GET | 이미지 바이너리 | 이벤트 UUID에 해당하는 저장 영상 프레임 |
+| `/api/monitor/cctv/start-situation` | HTTP POST | JSON | `situation_id`를 전달해 해당 탐지 발행을 중단하고 성공 시 지도 좌표를 받는다. |
 | `/api/monitor/cctv/end-situation` | HTTP POST | JSON | 관제 → FastAPI → CCTV 종료 요청. situation_id 필수, request_id 생략 시 서버가 UUID 생성 |
 | `/api/monitor/live` | WebSocket | JSON 텍스트 및 바이너리 | FastAPI → 화면. 지도, 로봇·영상·상황 상태 및 카메라별 프레임 |
 
 - WebSocket JSON의 `unavailable`은 실시간 관제 비활성, `map`은 지도, `status`는 상태 갱신이다. 상태 본문은 robots, videos, mission, cctvDetection, archive를 담는다.
 - 영상 패킷은 첫 1바이트의 채널 번호와 뒤따르는 압축 영상 원본으로 구성된다. `status.videoIds`의 배열 순서를 사용한다. CCTV N대의 인덱스는 0부터 N−1까지며 robot2는 N, robot8은 N+1이다.
-- CCTV 종료에는 `VANGUARD_CCTV_CONTROL_TOKEN`과 일치하는 Bearer 토큰이 필요하다. HTTP 200에서 success와 message를 확인한다. 인증 실패 401, 동일 ID 대기 중 409, 입력 검증 오류 422, 관제 또는 통신 연결 불가 503, 응답 시간 초과 504다.
-- 프런트엔드는 HTTP와 WebSocket으로 FastAPI와 통신한다. FastAPI가 ROS 구독과 CCTV 종료 요청을 담당한다.
+- CCTV 발생·종료 요청에는 화면에 표시된 `situation_id`를 보낸다. HTTP 200 응답의 `success`와 `message`를 확인한다. 동일 요청 ID 대기 중 409, 입력 검증 오류 422, 관제 또는 통신 연결 불가 503, 응답 시간 초과 504다.
+- 프런트엔드는 HTTP와 WebSocket으로 FastAPI와 통신한다. FastAPI가 ROS 구독과 CCTV 발생·종료 요청을 담당한다.
 
 ## 7. 현장 확인
 

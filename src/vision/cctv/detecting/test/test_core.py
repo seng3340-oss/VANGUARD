@@ -35,6 +35,39 @@ class Tests(unittest.TestCase):
     def test_stale(self):
         self.s.update(.1,200,7,(1,2),True)
         self.assertFalse(self.snap(.7)["position_valid"])
+    def test_report_pauses_at_published_coordinate_and_retries(self):
+        # 탐지 타이머 사이에 다음 프레임이 처리되면 추론 캐시와 발행 좌표가 달라진다.
+        # 서비스는 화면에 전달된 좌표 및 마지막 관측 시각을 그대로 반환해야 한다.
+        self.s.update(.1, 222, 7, (0., -1.25), True)
+        self.assertIsNone(self.s.report(self.sid)[0])
+        payload = self.s.snapshot(.11, 333)
+        self.s.published(payload)
+        self.s.update(.14, 444, 7, (3., 5.), True)
+        self.assertIsNone(self.s.report(self.sid + 1)[0])
+        self.assertIsNone(self.s.reported)
+        answer, _ = self.s.report(self.sid)
+        self.assertEqual(answer["point"], {"x": 0., "y": -1.25, "z": 0.})
+        self.assertEqual(answer["stamp"], {"sec": 0, "nanosec": 222})
+        self.assertEqual(answer["frame_id"], "map")
+        self.assertEqual(self.s.report(self.sid)[0], answer)
+        self.assertFalse(self.s.end(self.sid + 1)[0])
+        self.assertIsNotNone(self.s.reported)
+        self.assertTrue(self.s.end(self.sid)[0])
+        self.assertIsNone(self.s.reported)
+        self.assertIsNone(self.s.report(self.sid)[0])
+
+    def test_report_rejects_invalid_last_position_and_does_not_stop_detection(self):
+        self.s.update(.1, 222, 7, (3., 4.), True)
+        self.s.published(self.s.snapshot(.11, 333))
+        # 좌표가 무효인 메시지 안에 과거 좌표가 남아 있어도 새 상황의 최종 값으로 쓰지 않는다.
+        self.s.update(.2, 333, 7, None, True)
+        self.s.published(self.s.snapshot(.21, 444))
+        self.assertIsNone(self.s.report(self.sid)[0])
+        self.assertIsNone(self.s.reported)
+        self.s.update(.3, 555, 7, (5., 6.), True)
+        self.s.published(self.s.snapshot(.31, 666))
+        self.assertEqual(self.s.report(self.sid)[0]["point"]["x"], 5.)
+
     def test_end(self):
         self.assertFalse(self.s.end(123)[0])
         self.assertTrue(self.s.end(self.sid)[0])
