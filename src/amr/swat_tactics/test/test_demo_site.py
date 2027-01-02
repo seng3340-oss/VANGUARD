@@ -297,14 +297,25 @@ def test_문_옆_코너의_짝은_들어가는_길을_막지_않고_안을_본�
             assert gap(search, Pose(x, y, 0.)) >= .23
 
 
-def test_작은_방은_문턱에서_왼쪽_구석이_먼저_보인다(demo, search):
-    """실물 v13b 에서 robot2 가 문 바로 왼쪽 구석을 한참 뒤에 봤다. 문턱에서 그 구석을, 다음 자리에서 가림막 뒤를 확인한다."""
-    floor = search.region(demo.rooms['A1']) & (search.dist > .1)
+def test_작은_방은_각을_쪼개서_조금씩_연다(demo, search):
+    """실물 v14: 가림막 뒤 0.6 m2 가 한꺼번에 옆에서 열리는데 3초 동안 앞만 보고 지나갔다."""
+    room = demo.rooms['A1']
+    floor = search.region(room) & (search.dist > .1)
     corner = floor & (search.X > .85) & (search.X < 1.40) & (search.Y > 2.5) & (search.Y < 2.95)
     behind = floor & (search.X > .8) & (search.X < 1.4) & (search.Y > 1.5) & (search.Y < 2.4)
-    share = lambda p, m: (search.floor_view(p) & m).sum() / m.sum()
-    _, left, inside = demo.rooms['A1'].entry
-    assert share(left, corner) > .8 and share(inside, behind) > .8
+    area = search.spec.res ** 2
+    left, first, second = room.entry
+    assert room.depth(left.x, left.y) < 0 and (search.floor_view(left) & corner).sum() > .8 * corner.sum()       # 문턱에서 왼쪽 구석부터
+    seen = search.floor_view(left) | search.floor_view(room.guard)
+    way = [(left, first), (first, second)]
+    for a, b in way:                                    # 다음 자리까지 가는 동안 옆에서 열리는데 안 본 넓이가 늘 작다
+        yaw = math.atan2(b.y - a.y, b.x - a.x)
+        seen = seen | search.floor_view(a)
+        for t in np.linspace(0, 1, 12):
+            p = Pose(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y), yaw)
+            seen = seen | search.floor_view(p)
+            assert (behind & search.visible(Pose(p.x, p.y), reach=1.) & ~seen).sum() * area < .3
+    assert ((seen | search.floor_view(second)) & behind).sum() > .7 * behind.sum()
 
 
 def test_마지막_목격_위치를_먼저_본다(demo, search):
@@ -317,3 +328,12 @@ def test_마지막_목격_위치를_먼저_본다(demo, search):
         g = search.next_view(region, me, first=spot)
         picks[spot] = np.hypot(search.X - spot[0], search.Y - spot[1])[search.visible(g, search.hfov, reach=1.6) & region]
     assert (picks[(2.0, .4)] < .5).sum() > 10
+
+
+def test_기둥_모서리에_붙어_막히면_벽에서_떨어지는_쪽으로_빠진다(demo, search):
+    search.seen = search.cells == FREE
+    me, goal = Pose(2.97, 2.50, 1.7), Pose(2.60, 2.94, 0.)                     # 가상 시험에서 30초 넘게 못 나온 자리
+    way = search.way_out(me, goal)
+    assert way and gap(search, Pose(*way[-1], 0.)) > gap(search, me) + .04 and math.dist(way[0], way[-1]) < .35
+    assert search.way_out(me, goal, [way[-1]]) != way                          # 그쪽에 짝이 서 있으면 다른 쪽
+    assert search.way_out(Pose(3.0, 2.9, 0.), goal) is None                    # 벽에서 먼 곳에서는 쓰지 않는다

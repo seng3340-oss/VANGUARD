@@ -37,13 +37,13 @@ from tf2_ros import Buffer, TransformException, TransformListener
 
 from swat_interfaces.msg import MissionState, TacticalStatus, TacticalTask
 
-from ..core.entry import PASS_GAP
+from ..core.entry import PASS_GAP, offset
 from ..core.geometry import Pose, wrap
 from ..core.grid import NEW_OBJECT, GridSpec, from_occupancy
 from ..core.keep_apart import CROSSING, ease_off, must_wait, remaining
 from ..core.mission_logic import STARE
 from ..core.partner_range import locate
-from ..core.room_search import IDLE_MIN, IDLE_STAY, RoomSearch, TURN_BIG
+from ..core.room_search import IDLE_MIN, IDLE_STAY, OUT_FAR, RoomSearch, TURN_BIG
 from ..core.site import load_site
 from .common import LATCHED, SITE_FRAME, grid_msg, pose_from_transform, transform_from_msg
 
@@ -57,6 +57,7 @@ PARTNER_SIZE = 0.38         # 라이다에는 짝의 위쪽 기둥만 보일 수
 RANGE_USE, FIX_KEEP = 1.6, 2.5      # 짝이 이 안에 있을 때 라이다로 재고 m, 잰 차이를 이만큼 기억한다 s
 BACK_WAIT = 2.0             # 후진 명령을 보내고 이만큼 안 움직이면 후진을 쓰지 않는다 s
 STUCK = 3.0                 # 가던 중 이만큼 제자리면 물러났다 다시 가거나 다른 자리를 고른다 s
+NEAR, NEAR_WAIT = .32, 1.5   # 목표까지 이만큼(m) 남기고 이 시간(초) 동안 더 못 나아가면 다 온 것으로 본다. 벽 옆 자리에서 마지막 몇 cm 를 맞추느라 오래 서지 않게 한다
 HUNT = 9.                   # 이동 중 이만큼 15 cm 도 못 가면 방향만 되풀이해 맞추는 것으로 보고 다시 시작한다 s
 BACK_OUT = 0.20             # 막혔을 때 물러나는 거리 m
 NO_ANSWER = 5.0             # Nav2 가 목표를 받았다는 답이 이만큼 없으면 다시 보낸다 s
@@ -66,11 +67,14 @@ PARTNER_TAKES = 0.7         # 남은 바닥의 이 비율이 짝이 볼 화면�
 SCRAPS = 0.15               # 남은 미확인 바닥이 이보다 좁으면 벽 옆 틈으로 본다 m2
 FACE_AHEAD, FACE_TURN = 0.30, TURN_BIG     # 떠나기 전에 길의 30 cm 앞 점을 보고, 어느 쪽으로 돌지 골라야 할 만큼 크게(140도) 어긋나면 먼저 돈다
 DONE_EARLY = 0.5            # 가려던 자리에서 볼 미확인 바닥이 고를 때의 이 비율보다 적게 남으면 가지 않는다
-NEAR_CORNER = 1.0           # 문턱에서 볼 문 옆 구석의 거리 m
 GUARD_TURN = math.radians(20)       # 문밖 경계 중에는 이보다 작게 고쳐 돌지 않는다. 좌우로 까딱거리지 않게
 GUARD_KEEP = 3.             # 문밖 경계: 미확인 쪽을 마지막으로 본 뒤 이만큼 지나야 정해진 방향으로 돌아간다 s
 LOOK_EVERY = 0.8            # 서 있는 동안 볼 방향을 다시 고르는 간격 s
 CLEARING = ('CORRIDOR', 'STACK', 'CROSS_ENTRY', 'SWEEP', 'VERIFY', 'SMALL_STACK', 'SMALL_ENTRY', 'JOIN')     # 클리어하는 중인 임무 상태
+SWEEP_IN = ('CORRIDOR', 'CROSS_ENTRY', 'SWEEP', 'SMALL_ENTRY', 'JOIN')       # 볼 자리에 서면 거기서 보이는 틈까지 한 번에 훑는 단계
+SWEEP_BOTH = ('CORRIDOR', 'CROSS_ENTRY', 'SWEEP')     # 두 대가 함께 훑어서, 가까운 쪽끼리 나눠 맡는 단계
+SWEEP_MOST = math.radians(60)       # 두 대가 함께 훑을 때는 이만큼까지만 더 돈다. 더 크게 돌아야 하는 쪽은 짝이 보거나 다음 자리에서 보는 편이 빨랐다(복도 26초 -> 20초쯤)
+SWEEP_TURNS = 2             # 한 자리에서 이어 훑는 횟수. 그래도 안 보이는 칸은 다른 자리에서 본다
 YIELD_MAX = (2.5, 5.0, 8.0)     # 짝이 이만큼 안 움직이면 다른 자리나 다른 길을 찾는다. 거듭 막히면 더 기다린다 s. 길이 비면 기다리지 않고 바로 간다
 YIELD_STILL = 2.0           # 짝이 이만큼 안 움직이면 끝까지 양보하기를 그만둔다 s
 YIELD_TURN, YIELD_LOOK = math.radians(60), 1.5       # 곧 다시 갈 동안은 이 각도까지만 돌아본다. 이 시간보다 오래 서면 어디든 본다 s
@@ -110,10 +114,12 @@ class TacticalSearch(Node):
         self.client, self.old = None, None              # 마지막으로 쓴 액션, 새 목표로 이어받을 이동
         self.retry, self.t_send, self.t_wait = 0, 0., 0.
         self.guard_at, self.slicing, self.slices = None, False, 0
+        self.swept, self.sweeping = (None, 0), False    # 한 번에 훑기: (자리, 거기서 훑은 횟수), 지금 훑는 중인지
         self.t_gap = 0.                                 # 대상과의 거리를 다음에 볼 시각
         self.turn_from, self.turn_yaw, self.wound, self.faced = None, 0., 0., None      # 한자리에서 이어서 돈 각을 세는 데 쓰는 값, 떠나기 전에 이미 방향을 맞춘 목표
         self.can_back, self.backing = self.declare_parameter('reverse', False).value, None       # 후진을 쓸지, 후진을 시작한 (자리, 시각)
         self.place = None                               # 이동 중 마지막으로 15 cm 넘게 나아간 (자세, 시각)
+        self.held, self.near_goal = None, None          # 마지막으로 4 cm 넘게 움직인 (자세, 시각), 가까이 와서 다 온 것으로 본 목표
         self.still, self.backed_out = None, False       # 마지막으로 움직인 (자세, 시각), 이번 자리에서 이미 물러나 봤는지
         self.idling, self.t_look = False, 0.            # 서 있는 동안 미확인 쪽으로 도는 중인지
         self.route, self.partner_plan = None, None     # 두 로봇의 Nav2 경로 (site 좌표)
@@ -182,8 +188,10 @@ class TacticalSearch(Node):
         self.get_logger().info(f'[B01][{self.robot}] 사건 발생 -> 전에 본 곳을 지우고 처음부터 다시 확인')
 
     def on_partner(self, m):
-        self.heard = Pose(m.x, m.y, m.yaw) if m.ready else None
-        self.heard_goal = Pose(m.goal_x, m.goal_y, m.goal_yaw)
+        if m.ready:
+            self.heard, self.heard_goal = Pose(m.x, m.y, m.yaw), Pose(m.goal_x, m.goal_y, m.goal_yaw)
+        elif self.heard is not None:                    # 짝이 위치를 잠깐 못 읽으면 짝은 그 자리에 선다. 마지막 위치에 있는 것으로 보고 계속 피한다
+            self.heard_goal = self.heard
         self.partner_blocked, self.partner_yields = m.note == BLOCKED, m.note in (YIELDING, BLOCKED)
         self.place_partner()
 
@@ -424,7 +432,7 @@ class TacticalSearch(Node):
         if self.task.type == T.GUARD and self.guard_at is not None and self.room in self.site.areas():                 # 문밖 경계: 문을 화면에 둔 채로 문 안쪽 미확인 바닥을 고른다
             room = self.site.areas()[self.room]
             region = self.search.region(room, self.site.children(room.name))
-            yaw = self.search.idle_yaw(region, p, self.partner_pose, (room.door.x, room.door.y))
+            yaw = self.search.idle_yaw(region, p, self.partner_pose, (room.door.x, room.door.y) if room.depth(p.x, p.y) < 0 else None)      # 뒤따라 들어온 뒤에는 문을 볼 필요가 없다
             if yaw is not None:
                 return yaw
         regions = [(r.name, self.search.region(r, self.site.children(r.name))) for r in self.site.areas().values()]
@@ -539,32 +547,40 @@ class TacticalSearch(Node):
             self.change_goal()
         room = self.site.areas()[self.task.room]
         region = self.search.region(room, self.site.children(room.name))
-        if self.goal is not None and self.busy and self.new_floor(region) < DONE_EARLY * self.worth:
+        if self.goal is not None and self.busy and not self.sweeping and self.new_floor(region) < DONE_EARLY * self.worth:
             self.get_logger().info(f'[B07][{self.robot}] 거기서 볼 곳을 오는 길에 이미 다 봄 -> 멈추지 않고 다음 자리로')
             self.change_goal()
         if self.goal is None:
-            self.goal = self.search.next_view(region, p, self.partner_spots(), self.targets, self.partner_goal if self.partner_pose else None, self.partner_line(), first, self.can_back)
+            mine = self.mission in SWEEP_BOTH and self.partner_busy()
+            self.goal = self.search.next_view(region, p, self.partner_spots(), self.targets, self.partner_goal if self.partner_pose else None, self.partner_line(), first, self.can_back, turn_around=room.kind == 'small', own_side=mine)
             left = self.search.remaining(region).sum() * self.search.spec.res ** 2
             if self.goal is None and left > LAST_BIT and not self.partner_takes(region):     # 짝이 볼 곳과 짝의 길을 빼고 나니 없는 것일 수 있다. 끝내기 전에 그 둘을 빼지 않고 한 번 더 찾는다
                 least = SMALL_LEAST if room.kind == 'small' and left < 2 * SCRAPS else None      # 위험한 물건을 숨기기 쉬운 작은 방은 좁은 구석까지 마저 본다
-                self.goal = self.search.next_view(region, p, self.partner_spots(), self.targets, first=first, back=self.can_back, least=least)
+                self.goal = self.search.next_view(region, p, self.partner_spots(), self.targets, first=first, back=self.can_back, least=least, own_side=mine)
                 if self.goal is None and least:         # 새 물체로 보인 자국이 길목을 막은 것일 수 있다. 진짜로 막혔으면 Nav2 가 못 간다고 알려 준다
-                    self.goal = self.search.next_view(region, p, self.partner_spots(), self.targets, first=first, back=self.can_back, least=least, squeeze=True)
+                    self.goal = self.search.next_view(region, p, self.partner_spots(), self.targets, first=first, back=self.can_back, least=least, squeeze=True, own_side=mine)
                 self.get_logger().info(f'[B07][{self.robot}] 확인 안 된 바닥이 {left:.2f} m2 남음 -> ' + ('짝의 몫까지 넣어 볼 자리를 찾음' if self.goal else '지금은 갈 수 있는 자리가 없음'))
             if self.goal is None:
                 self.finish(S.EMPTY, f'{room.name} 에서 더 볼 곳 없음 (확인 {self.search.coverage(region) * 100:.0f}%)')
                 self.get_logger().info(f'[수색][{self.robot}] {self.note}')
                 return
-            name = '각 쪼개기' if self.slice_first(p, region) else '수색'
+            name = '각 쪼개기' if self.slice_first(p, region, room.kind == 'big') else '수색'
             self.worth = min(self.new_floor(region), self.site.tuning.min_gain)
             self.get_logger().info(f'[{name}][{self.robot}] {room.name} 확인 {self.search.coverage(region) * 100:.0f}% -> ({self.goal.x:.1f}, {self.goal.y:.1f}) 에서 {math.degrees(self.goal.yaw):.0f}도')
         if self.follow_goal(p, '수색'):
+            if self.swept[0] == (self.goal.x, self.goal.y):                         # 훑고 나면 처음 본 방향이 지금 방향과 다르다. 그쪽도 본 것으로 적어 두어야 같은 자리를 다시 고르지 않는다
+                self.search.arrived(Pose(p.x, p.y, self.goal.yaw), not self.slicing)
             self.search.arrived(p, not self.slicing)
+
+    def partner_busy(self):
+        """짝이 아직 볼 자리로 가거나 도는 중이면 True."""
+        a, b = self.partner_pose, self.partner_goal
+        return a is not None and b is not None and (a.distance(b) > .2 or abs(wrap(a.yaw - b.yaw)) > .25)
 
     def partner_takes(self, region):
         """남은 미확인 바닥이 대부분 짝이 지금 가서 볼 화면 안에 있으면 True. 같은 틈을 보려고 둘이 함께 크게 돌지 않는다. 짝이 보고 나면 임무 쪽이 다시 찾게 한다."""
         a, b = self.partner_pose, self.partner_goal
-        if a is None or b is None or (a.distance(b) < .2 and abs(wrap(a.yaw - b.yaw)) < .25):
+        if not self.partner_busy():
             return False
         left = self.search.remaining(region)
         return (left & self.search.floor_view(b)).sum() > PARTNER_TAKES * left.sum()
@@ -574,16 +590,16 @@ class TacticalSearch(Node):
         if self.busy and self.client is self.nav and self.nav_goal is not None:
             self.old, self.nav_goal = self.nav_goal, None
         self.cancel()
-        self.goal, self.slicing = None, False
+        self.goal, self.slicing, self.sweeping = None, False, False
 
     def new_floor(self, region):
         """가려는 자리에서 새로 보일 미확인 바닥의 넓이 m2."""
         return float((self.search.floor_view(self.goal) & self.search.remaining(region)).sum()) * self.search.spec.res ** 2
 
-    def slice_first(self, p, region):
+    def slice_first(self, p, region, strict=False):
         """B07. 각 쪼개기: 가는 길에 미확인 사각이 옆으로 열리면 그쪽을 먼저 보는 자리로 목표를 바꾼다. 바꿨으면 True."""
         there = self.partner_pose and self.partner_goal and self.partner_pose.distance(self.partner_goal) < .3       # 짝이 이미 서서 보고 있는 곳만 뺀다
-        corner = self.search.slice_view(region, p, self.goal, self.partner_spots(), self.partner_pose if there else None, self.targets)
+        corner = self.search.slice_view(region, p, self.goal, self.partner_spots(), self.partner_pose if there else None, self.targets, strict)
         self.slicing = corner is not None
         self.goal = corner or self.goal
         return self.slicing
@@ -607,6 +623,9 @@ class TacticalSearch(Node):
             if math.hypot(p.x - self.goal.x, p.y - self.goal.y) < .16 or self.retry >= NAV_RETRY:
                 self.cancel()
                 self.guard_at = self.now()
+            elif not self.busy and self.retry == 0 and (way := self.through_door(p)):
+                self.note = '경계 자리로 이동'
+                self.send_path(way, self.goal.yaw)
             else:
                 self.follow_goal(p, '경계 자리로 이동', end=False)
         elif self.look_around(p):
@@ -614,6 +633,17 @@ class TacticalSearch(Node):
         elif not self.busy and self.now() - self.guard_at > GUARD_KEEP and abs(turn := wrap(self.task.yaw - p.yaw)) > GUARD_TURN:      # 다 확인했어도 문 안쪽을 계속 본다. 이미 확인한 등 뒤는 돌아보지 않는다
             self.note = '문 안쪽 경계'
             self.send_spin(turn)
+
+    def through_door(self, p):
+        """문밖에서 문 앞을 거쳐 방 안의 자리까지 곧은 길 두 개. 길 찾기에 맡기면 칸막이 끝을 넓게 도느라 몇 초 동안 방을 등진다. 막혔으면 None."""
+        room = self.site.areas().get(self.room)
+        if room and room.depth(p.x, p.y) >= 0:
+            return self.search.straight(p, self.goal)   # 이미 들어와 있으면 안쪽 자리까지 곧게
+        if room is None or room.depth(self.goal.x, self.goal.y) <= 0:
+            return None
+        mid = Pose(*offset(room.door, -.25, 0.), room.door.yaw)
+        a, b = self.search.straight(p, mid), self.search.straight(mid, self.goal)
+        return a + b[1:] if a and b else None
 
     def do_observe(self, p):
         """대상과 1.1 m 넘게 떨어져서, 정해진 방향에 가까운 자리에서 대상을 본다."""
@@ -643,13 +673,19 @@ class TacticalSearch(Node):
             elif self.nav_goal is None and self.now() - self.t_send > NO_ANSWER:
                 self.cancel()
                 self.on_failed('Nav2 의 답이 없음')
+            elif self.driving and self.close_enough(p):
+                self.cancel()
+                self.near_goal = (self.goal.x, self.goal.y)
+                self.get_logger().info(f'[B13][{self.robot}] 자리 바로 앞에서 더 못 나아감 -> 여기를 그 자리로 보고 방향만 맞춤')
             elif self.driving and self.stuck(p):
                 self.get_free(p)
             return False
-        if math.hypot(p.x - self.goal.x, p.y - self.goal.y) < .16:
+        if math.hypot(p.x - self.goal.x, p.y - self.goal.y) < (NEAR if self.near_goal == (self.goal.x, self.goal.y) else .16):
             turn = wrap(self.goal.yaw - p.yaw)
-            if abs(turn) > .2 and self.retry < NAV_RETRY and not self.no_need(p):
+            if abs(turn) > .2 and self.retry < NAV_RETRY and self.swept[0] != (self.goal.x, self.goal.y) and not self.no_need(p):
                 self.send_spin(turn)                    # 자리는 맞는데 방향만 다르면 제자리에서 돈다
+                return False
+            if self.sweep_here(p):
                 return False
             if end:
                 self.finish(S.DONE, note + ' 끝')
@@ -661,6 +697,25 @@ class TacticalSearch(Node):
         if self.now() >= self.t_wait and not (self.retry == 0 and self.go_back(p)) and not self.hand_over(p) and not self.face_way(p):
             self.send_nav(self.goal)
         return False
+
+    def sweep_here(self, p):
+        """B07. 한 번에 훑기: 볼 자리에 섰으면 떠나기 전에, 거기서 보이는 미확인 바닥을 작은 틈까지 이어 돌아 다 본다. 돌기 시작했으면 True."""
+        self.sweeping = False
+        room = self.site.areas().get(self.room)
+        if room is None or self.mission not in SWEEP_IN or self.task.type == T.OBSERVE and not self.slicing:
+            return False
+        key = (self.goal.x, self.goal.y)
+        count = self.swept[1] if self.swept[0] == key else 0
+        there = self.partner_pose and self.partner_goal and self.partner_pose.distance(self.partner_goal) < .3
+        share = self.partner_goal if self.partner_pose and self.mission in SWEEP_BOTH else None
+        region = self.search.region(room, self.site.children(room.name))
+        turn = self.search.sweep_turn(region, p, self.partner_pose if there else None, share, SWEEP_MOST if share else 2 * math.pi) if count < SWEEP_TURNS else None
+        if turn is None:
+            return False
+        self.get_logger().info(f'[B07][{self.robot}] 이 자리에서 보이는 틈이 남음 -> {math.degrees(turn):.0f}도 이어 돌아 한 번에 확인')
+        self.swept, self.sweeping = (key, count + 1), True
+        self.send_spin(turn, free=False)
+        return True
 
     def face_way(self, p):
         """B07. 갈 길이 거의 등 뒤면, 떠나기 전에 미확인 쪽을 훑는 방향으로 먼저 돈다. 돌기 시작했으면 True. 목표 하나에 한 번만 한다.
@@ -676,6 +731,14 @@ class TacticalSearch(Node):
             return False
         self.send_spin(turn)
         return True
+
+    def close_enough(self, p):
+        """B13. 대기 자리나 경계 자리 바로 앞에서 NEAR_WAIT 초 동안 더 못 나아갔는지. 볼 자리는 몇십 cm 차이로 틈이 안 보일 수 있어 끝까지 간다."""
+        if self.task.type not in (T.GOTO, T.GUARD) or self.mission == 'PATROL':
+            return False
+        if self.held is None or p.distance(self.held[0]) > .04 or abs(wrap(p.yaw - self.held[0].yaw)) > .5:       # 가기 전에 방향을 맞추는 중이면 세지 않는다
+            self.held = (p, self.now())
+        return math.hypot(p.x - self.goal.x, p.y - self.goal.y) < NEAR and self.now() - self.held[1] > NEAR_WAIT
 
     def stuck(self, p):
         """가던 중 STUCK 초 동안 움직이지도 돌지도 않았거나, HUNT 초 동안 제자리에서 좌우로만 돌았는지."""
@@ -696,6 +759,12 @@ class TacticalSearch(Node):
             self.backed_out = True
             self.send_path(way, p.yaw, 'Back')
             self.backing = (p, self.now())
+            return
+        way = self.search.way_out(p, self.goal, self.targets + partner) if not self.backed_out else None
+        if way:                                         # 모서리에 바짝 붙으면 Nav2 는 어느 쪽으로도 못 가고 선다. 같은 명령을 다시 보내도 소용이 없어, 벽에서 멀어지는 쪽으로 직접 뺀다
+            self.get_logger().info(f'[B13][{self.robot}] {STUCK:.0f}초 동안 못 나아감 -> 벽에서 떨어지는 쪽으로 {OUT_FAR * 100:.0f} cm 나갔다 다시 감')
+            self.backed_out = True
+            self.send_path(way, 0., 'Out')
             return
         self.on_failed(f'{STUCK:.0f}초 동안 못 나아감')
         self.t_wait = self.now()
@@ -753,12 +822,13 @@ class TacticalSearch(Node):
         if self.mission not in ('CROSS_ENTRY', 'SMALL_ENTRY') or self.task.type not in (T.GOTO, T.CROSS):
             return False
         room = self.site.areas().get(self.room)
-        near = NEAR_CORNER if self.mission == 'SMALL_ENTRY' and room and room.depth(p.x, p.y) < 0 else None      # 문턱에서는 문 옆 구석만 따진다. 먼 안쪽은 들어가면서 본다
-        return not self.covers(Pose(p.x, p.y, self.goal.yaw), near)
+        if self.mission == 'SMALL_ENTRY' and room and room.depth(p.x, p.y) < 0:
+            return False                                # 문턱에서는 멀리서 봤던 구석도 가까이에서 다시 확인하고 들어간다. 그 뒤로 누가 옮겨 왔을 수 있다
+        return not self.covers(Pose(p.x, p.y, self.goal.yaw))
 
-    def covers(self, pose, reach=None):
+    def covers(self, pose):
         """이 자세의 화면에 아직 확인 안 된 바닥이 있는지."""
-        return ((self.search.floor_view(pose, reach) if reach else self.search.visible(pose, self.search.hfov)) & self.unchecked()).sum() * self.search.spec.res ** 2 > IDLE_MIN
+        return (self.search.visible(pose, self.search.hfov) & self.unchecked()).sum() * self.search.spec.res ** 2 > IDLE_MIN
 
     def hand_over(self, p):
         """B07. 엄호 넘기기: 내가 미확인 쪽을 보고 있다가 크게 돌아 떠날 때, 짝이 그쪽을 보기 시작할 때까지 잠깐 지킨다. 지키는 동안 True.
@@ -804,10 +874,10 @@ class TacticalSearch(Node):
         self.pub_plan.publish(path)
         self.send(self.follow, FollowPath.Goal(path=path, controller_id=controller, goal_checker_id='general_goal_checker'))
 
-    def send_spin(self, turn):
+    def send_spin(self, turn, free=True):
         """제자리 회전. 크게 돌 때는 미확인 쪽을 훑는 방향으로, 한자리에서 360도를 이어 돌지 않게 돈다."""
         p = self.pose()
-        if p and self.mission in CLEARING:
+        if p and free and self.mission in CLEARING:
             turn = self.search.turn_side(p, turn, self.unchecked(), self.wound)
         self.driving = False
         self.send(self.spin_client, Spin.Goal(target_yaw=float(turn), time_allowance=Duration(seconds=15).to_msg()))
@@ -818,7 +888,7 @@ class TacticalSearch(Node):
         self.old, self.client = None, client            # NavigateToPose 는 새 목표를 받으면 하던 목표를 스스로 바꾼다
         self.token += 1
         self.idling = False
-        self.still = self.place = None
+        self.still = self.place = self.held = None
         token, self.busy, self.nav_goal, self.t_send = self.token, True, None, self.now()
         client.send_goal_async(goal).add_done_callback(lambda f: self.on_accept(f, token))
 

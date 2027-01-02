@@ -58,6 +58,8 @@ SAME_SIDE = math.radians(20)                # 다시 섰을 때 방향 차이가
 PERSON_SIZE = 0.45                          # 사람 피규어로 보인 덩어리가 이보다 크면 옆에 다른 물건이 붙어 있을 수 있다 m
 NAME_RULE = {'box': '장애물로 표시하고 돌아감', 'transparent_box': '장애물로 표시하고 돌아감', 'bomb': '두 방향 확인 대상, 가까이 가지 않음',
              'bag': '두 방향 확인 대상, 가까이 가지 않음', 'terrorist': '위치 보고, 작은 방이면 합류', 'hostage': '위치 보고, 작은 방이면 합류'}
+COVER_GAP, COVER_AT = 0.60, 0.35            # 앞 로봇이 뒤따라 설 자리에서 이만큼 멀어지면(몸 사이 26 cm) 짝이 그 자리로 들어간다, 이만큼 가까우면 들어와 선 것으로 본다 m
+STAND_OFF = 0.7                             # 다른 방향에서 볼 때 설 수 있는 쪽인지 따지는 거리 m
 STATUS_TIMEOUT = 3.                         # 로봇 상태가 이만큼 끊기면 둘 다 멈춘다 s
 
 
@@ -102,6 +104,7 @@ class MissionLogic:
         self.robots = list(site.start)
         self.targets = TargetRegistry(site.tuning.two_view)
         self.status = {}                    # 로봇 -> 마지막 Status
+        self.ready_at = {}                  # 로봇 -> 마지막으로 준비돼 있던 때
         self.task = {r: Task(TaskType.HOLD, role='대기') for r in self.robots}
         self.next_id = 0
         self.mode, self.room = Mode.STANDBY, None
@@ -149,6 +152,10 @@ class MissionLogic:
         self._hold_all('정지')
 
     def on_status(self, robot, status):
+        if status.ready:
+            self.ready_at[robot] = status.stamp
+        elif robot in self.status:
+            status.pose = self.status[robot].pose                                   # 위치를 잠깐 못 읽은 로봇은 그 자리에 서 있다. 마지막 위치를 그대로 쓴다
         self.status[robot] = status
         p = status.pose
         if status.ready and self.mode not in (Mode.STANDBY, Mode.PATROL) and all(math.hypot(p.x - x, p.y - y) > .05 for x, y in self.trail[-40:]):
@@ -419,7 +426,7 @@ class MissionLogic:
 
     def _next_look(self):
         p = self.looks.pop(0)
-        first = self.room.guard and self.room.depth(*self._xy(self.lead)) < 0           # 들어갈 때는 곧은 길로. 길 찾기는 코너의 짝을 피해 돌아가려 한다
+        first = self.room.entry or self.room.guard and self.room.depth(*self._xy(self.lead)) < 0           # 각을 쪼개는 자리들은 곧은 길로 잇는다. 길 찾기는 코너의 짝을 피해 돌아가려 한다
         self._send(self.lead, Task(TaskType.CROSS if first else TaskType.GOTO, p.x, p.y, p.yaw, role='혼자 진입'))
 
     def _small_entry(self):
@@ -437,6 +444,7 @@ class MissionLogic:
             self._send(self.lead, Task(TaskType.COVER, glimpse.x, glimpse.y, room=STARE, role='비친 사람 확인'))
         if self.now < self.pause_until:
             return
+        self._follow_in()
         state = self._state(self.lead)
         if state == State.RUNNING:
             return
@@ -456,6 +464,28 @@ class MissionLogic:
         x, y = self.goal if self.goal and self.room.contains(*self.goal) else (0., 0.)
         return Task(TaskType.SWEEP_STEP, x, y, room=self.room.name, role=role)
 
+    def _follow_in(self):
+        """B02. 짝이 앞 로봇을 따라 들어와 등 뒤와 안쪽을 본다. 문밖에서는 이미 확인한 쪽만 보인다.
+
+        cover 의 첫 자리는 방 입구(1차문), 다음 자리는 방 안쪽이다. 입구까지는 앞 로봇이 안쪽으로 꺾어 들어가거나 폭탄이 보이면 오고,
+        안쪽까지는 사람(테러범, 인질)이 있을 때만 들어간다.
+        """
+        lead, task, spots = self._pose(self.lead), self.task[self.follow], self.room.cover
+        here = lambda label: any(self.room.contains(t.x, t.y) for t in self.targets.known(label))
+        bomb, people = here(('bomb',)), here(PEOPLE)
+        if task.type != TaskType.GUARD or len(self.looks) > 1 and not bomb:         # 문턱과 가림막 끝을 보는 동안에는 앞 로봇이 물러날 통로를 비워 둔다
+            return
+        now = next((i for i, c in enumerate(spots) if (task.x, task.y) == (c.x, c.y)), -1)
+        most = len(spots) if people else 1
+        clear = next((i for i, c in enumerate(spots) if lead.distance(c) <= COVER_GAP), len(spots))       # 앞 로봇이 서 있는 자리 앞까지만
+        i = min(most, clear) - 1
+        if i <= now:
+            return
+        c = spots[i]
+        why = '폭탄 발견' if bomb and not people else '사람 발견' if people else f'{self.lead} 이 안쪽으로 들어감'
+        self._decide('B02', self.follow, why, '방 입구까지 와서 봐 줌' if i == 0 else f'{self.lead} 이 들어간 곳까지 따라 들어가 등 뒤와 안쪽을 봐 줌')
+        self._send(self.follow, Task(TaskType.GUARD, c.x, c.y, c.yaw, role='입구 경계' if i == 0 else '뒤따라 안쪽 엄호'))
+
     def _start_join(self, target):
         self._decide('B08', self.lead, f'{self.room.name} 안에서 {target.label} #{target.id} 발견', f'{self.follow} 도 들어와 합류')
         self._enter(Mode.JOIN)
@@ -469,6 +499,12 @@ class MissionLogic:
         """B08, B09. 앞 로봇은 찾은 사람을 계속 지켜보고, 짝은 들어와 앞 로봇이 못 보는 쪽과 사각지대를 확인한다."""
         partner = self.task[self.follow]
         if partner.type == TaskType.GUARD:                                          # 좁은 문에서 서로 막지 않게 차례로
+            self._follow_in()
+            watched = self._state(self.lead) != State.RUNNING and self.now - self.since > OBSERVE_TIME
+            if watched and self.room.cover and self._pose(self.follow).distance(self.room.cover[-1]) < COVER_AT:
+                self._decide('B09', '두 대', f'{self.lead} 이 {OBSERVE_TIME:.0f}초 넘게 지켜보고 {self.follow} 는 들어와 등 뒤와 안쪽을 봐 줌', '사진과 위치를 보고하고 남은 곳을 함께 수색')
+                self._start_sweep()
+                return
             cleared = min(self._pose(self.lead).distance(p) for p in (self.room.door, *self.room.narrow)) > self.site.tuning.join_clear
             if cleared or self.now - self.since > CLEAR_TIMEOUT:
                 why = f'{self.lead} 이 문 앞을 비움' if cleared else f'{CLEAR_TIMEOUT:.0f}초 동안 문 앞이 안 비워짐'
@@ -561,8 +597,12 @@ class MissionLogic:
             first = t.directions[0]
         self._enter(Mode.VERIFY)
         self.tried = []
-        self.angles = [first - math.pi / 2, first + math.pi] + ([first] if isinstance(t, NewObject) else [])
-        self._look_from(first + math.pi / 2)
+        turn = wrap(self._bearing(t, self.lead) - first)                            # 지금 선 쪽부터 본다. 이미 충분히 다른 방향이면 그 자리에서 돌아보기만 한다
+        stand = lambda side: (t.x + STAND_OFF * math.cos(first + side), t.y + STAND_OFF * math.sin(first + side))
+        side = min((math.pi / 2, -math.pi / 2), key=lambda s: (not self.room.contains(*stand(s)), abs(s - turn)))       # 벽 너머가 아닌 쪽, 그다음 가까운 쪽
+        start = first + (turn if not isinstance(t, NewObject) and abs(turn) >= math.radians(t.two_view) else side)
+        self.angles = [first - side, first + math.pi] + ([first] if isinstance(t, NewObject) else [])
+        self._look_from(start)
         self._watch_for(self.follow)
 
     def _next_room(self):
@@ -597,7 +637,7 @@ class MissionLogic:
         """B13. 한 대의 상태가 끊기면 짝도 멈추고, 돌아오면 하던 동작을 다시 보낸다."""
         if self.mode in (Mode.STANDBY, Mode.REPORT):
             return False
-        late = [r for r in self.robots if r not in self.status or self.now - self.status[r].stamp > STATUS_TIMEOUT or not self.status[r].ready]
+        late = [r for r in self.robots if self.now - self.ready_at.get(r, -99.) > STATUS_TIMEOUT]        # 0.몇 초 끊긴 것은 그 로봇만 선다. 짝까지 세우면 다시 출발하느라 몇 초씩 는다(실물 v14 복도에서 10번)
         if late and self.lost is None:
             self.lost, self.t_lost, self.paused = late, self.now, dict(self.task)
             self._decide('B13', ', '.join(late), f'상태가 {STATUS_TIMEOUT:.0f}초 넘게 끊기거나 준비 안 됨', '두 대 모두 멈추고 기다림')

@@ -126,7 +126,7 @@ class NavStarter(Node):
             self.pause(1.)
             n += 1
             if n % 10 == 0:
-                self.say('라이다가 안 나옴 -> 도킹 중이면 언도킹하고 처음 위치에 놓을 것' if not self.scan else '위치(TF)가 아직 안 나옴 -> 처음 위치에 놓였는지, 오도메트리가 나오는지 볼 것', True)
+                self.say(f'라이다 신호가 안 옴 -> 도킹 중이면 언도킹할 것. 이미 풀었으면 ros2 topic hz /{self.robot}/scan 으로 로봇과의 연결부터 볼 것' if not self.scan else '위치(TF)가 아직 안 나옴 -> 처음 위치에 놓였는지, 오도메트리가 나오는지 볼 것', True)
         for name in NAVIGATION if self.known_map else NAVIGATION[:5] + EXTRA + NAVIGATION[5:]:
             if self.bring(name) and name == 'planner_server' and self.known_map:
                 self.check_map()

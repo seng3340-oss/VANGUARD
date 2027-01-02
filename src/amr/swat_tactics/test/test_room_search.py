@@ -243,3 +243,25 @@ def test_먼_곳이_더_넓어도_가까운_사각부터_간다():
     goal = q.next_view(cells == FREE, me)
     v = q.slice_view(cells == FREE, me, goal) or goal                   # 먼 자리를 골랐어도 가는 길의 가까운 사각에서 먼저 선다
     assert v.x < 2.2 and (q.floor_view(v) & pocket(1.2, .6)).any()
+
+
+def test_짝이_수색_중이면_상대편으로_건너가지_않는다(search):
+    """가상 v16: 남은 작은 틈을 보러 서로의 쪽으로 건너가다 복도에서 15초 넘게 마주 섰다."""
+    region = search.cells == FREE
+    me, partner = Pose(1., 1.2, 0.), Pose(4., 1.2, 0.)
+    spot = search.next_view(region, me, [partner, partner], own_side=True)
+    assert spot is not None and spot.distance(me) <= spot.distance(partner)
+    search.seen[:] = np.hypot(search.X - 4., search.Y - 1.2) > .9                  # 짝 둘레만 남아도 자기 쪽에서 보거나 맡긴다
+    spot = search.next_view(region, me, [partner, partner], own_side=True)
+    assert spot is None or spot.distance(me) <= spot.distance(partner)
+
+
+def test_한_번에_훑기는_가까운_쪽끼리_나누고_다_봤으면_돌지_않는다(search):
+    region, me = search.cells == FREE, Pose(1., 1.2, 0.)
+    turn = search.sweep_turn(region, me)
+    assert turn is not None and abs(turn) > math.pi / 2                          # 혼자면 둘레를 다 본다
+    near = search.sweep_turn(region, me, limit=math.radians(60))
+    assert near is not None and abs(near) <= math.radians(61)
+    for k in range(12):
+        search.look(Pose(me.x, me.y, k * math.pi / 6))
+    assert search.sweep_turn(region, me) is None
