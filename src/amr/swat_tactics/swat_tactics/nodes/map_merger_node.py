@@ -16,7 +16,6 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 
 from swat_interfaces.msg import TacticalStatus
-from swat_interfaces.ros import json_subscription
 
 from ..core.geometry import Pose
 from ..core.grid import GridSpec, from_occupancy, to_occupancy
@@ -40,7 +39,7 @@ class MapMergerNode(Node):
         for r in site.start:
             self.create_subscription(OccupancyGrid, f'/{r}/map', lambda m, r=r: self.on_map(r, m), LATCHED)
             self.create_subscription(OccupancyGrid, f'/{r}/seen', lambda m, r=r: self.on_seen(r, m), LATCHED)
-            json_subscription(self, TacticalStatus, f'/{r}/tactical_status', lambda m, r=r: self.on_status(r, m), 10)
+            self.create_subscription(TacticalStatus, f'/{r}/tactical_status', lambda m, r=r: self.on_status(r, m), 10)
             self.pub_tf[r] = self.create_publisher(TransformStamped, f'/{r}/site_transform', LATCHED)
             self.send_transform(r)
         self.create_timer(1.0, self.publish)

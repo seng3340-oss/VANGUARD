@@ -1,0 +1,52 @@
+# turtlebot4_navigation 의 localization.yaml 에 robot2 처음 위치만 더한 것
+# AMCL: 라이다를 지도 벽과 맞춰 로봇의 위치를 찾는다. 우리가 바꾼 것은 맨 위 두 줄(처음 위치)뿐이고 나머지는 터틀봇 기본값이다
+amcl:
+  ros__parameters:
+    # robot2 가 도크에 꽂힌 자리에서 시작한다 (yaw 는 라디안, 170.3도)
+    set_initial_pose: true
+    initial_pose: {x: -0.215, y: -0.002, z: 0.0, yaw: 2.972}   # 도크 자리 (x m, y m, yaw rad)
+    alpha1: 0.2   # alpha1~5: 바퀴로 계산한 움직임을 얼마나 못 믿는지. 클수록 후보가 넓게 퍼진다
+    alpha2: 0.2
+    alpha3: 0.2
+    alpha4: 0.2
+    alpha5: 0.2
+    base_frame_id: "base_link"   # 로봇 몸체 좌표의 이름
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: "map"   # 지도 좌표의 이름
+    lambda_short: 0.1
+    laser_likelihood_max_dist: 2.0
+    laser_max_range: 100.0
+    laser_min_range: -1.0
+    laser_model_type: "likelihood_field"   # 라이다 점이 지도 벽에 가까울수록 맞는 위치로 본다
+    max_beams: 60   # 위치를 맞출 때 쓰는 라이다 점 개수
+    max_particles: 2000   # 위치 후보(RViz 의 초록 화살표) 최대 개수
+    min_particles: 500   # 위치 후보 최소 개수
+    odom_frame_id: "odom"   # 바퀴로 계산한 좌표의 이름
+    pf_err: 0.05
+    pf_z: 0.99
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+    resample_interval: 1
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"   # 바퀴 두 개로 도는 로봇
+    save_pose_rate: 0.5
+    sigma_hit: 0.2   # 라이다와 벽이 이 정도(m) 어긋나는 것은 봐준다
+    tf_broadcast: true
+    transform_tolerance: 1.0
+    update_min_a: 0.2   # 이만큼 돌 때마다 위치를 다시 맞춘다 rad (약 11도)
+    update_min_d: 0.25   # 이만큼 갈 때마다 위치를 다시 맞춘다 m
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+    scan_topic: scan   # 라이다 토픽
+
+# 지도를 저장할 때만 쓰는 설정. 순찰과는 상관없다
+map_saver:
+  ros__parameters:
+    save_map_timeout: 5.0
+    free_thresh_default: 0.25
+    occupied_thresh_default: 0.65
+    map_subscribe_transient_local: true

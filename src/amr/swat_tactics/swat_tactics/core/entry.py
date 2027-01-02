@@ -49,18 +49,25 @@ def crossing_gap(lead, lead_goal, follow, follow_goal):
     return follow_left - lead_left, PASS_GAP / max(.3, abs(math.cos((b - a) / 2)))
 
 
-def solo_entry_poses(door, k=DEFAULT):
-    """작은 방에 혼자 들어갈 때: 문 안쪽 가운데에서 왼쪽 구석, 오른쪽 구석 순서로 본다."""
+def solo_entry_poses(door, k=DEFAULT, fixed=()):
+    """작은 방에 혼자 들어갈 때 차례로 볼 자세: 문 안쪽 가운데에서 왼쪽 구석, 오른쪽 구석. fixed 가 있으면(yaml 의 entry) 그 순서를 쓴다."""
+    if fixed:
+        return list(fixed)
     x, y = offset(door, k.solo_depth, 0.)
     return [Pose(x, y, wrap(door.yaw + math.radians(75))), Pose(x, y, wrap(door.yaw - math.radians(75)))]
 
 
 def assign_sides(door, poses, k=DEFAULT, fixed=()):
-    """두 로봇을 문 양옆에 나눠 세운다. 움직이는 거리의 합이 작은 쪽을 고른다.
+    """두 로봇을 문 양옆에 나눠 세운다. 먼저 온 로봇은 짝을 기다리며 서 있게 되므로, 더 멀리 가는 로봇의 거리가 짧은 쪽을 고른다.
 
     poses: 로봇 이름 -> 지금 자세.  돌려주는 값: 로봇 이름 -> side
     """
     a, b = poses
-    cost = lambda sa: poses[a].distance(stack_pose(door, sa, k, fixed)) + poses[b].distance(stack_pose(door, -sa, k, fixed))
+    def cost(sa):
+        far = [poses[r].distance(stack_pose(door, s, k, fixed)) for r, s in ((a, sa), (b, -sa))]
+        a_from, b_from, a_to, b_to = poses[a], poses[b], stack_pose(door, sa, k, fixed), stack_pose(door, -sa, k, fixed)
+        turn = lambda p, q, r: (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+        cross = turn(a_from, a_to, b_from) * turn(a_from, a_to, b_to) < 0 and turn(b_from, b_to, a_from) * turn(b_from, b_to, a_to) < 0
+        return max(far) + .3 * sum(far) + cross                 # 가는 길이 서로 엇갈리면 비켜 주느라 서게 되므로 1 m 더 먼 것으로 친다
     side = 1 if cost(1) <= cost(-1) else -1
     return {a: side, b: -side}

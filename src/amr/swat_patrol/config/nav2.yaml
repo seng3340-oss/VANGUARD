@@ -1,0 +1,329 @@
+# turtlebot4_navigation 의 nav2.yaml 에서 후진을 빼고 inflation_radius 를 바꾼 것 (원래 0.45). 로컬(가까운 장애물)과 글로벌(길 계산)의 값이 다르다
+# swat_patrol 을 빌드하고 source install/setup.bash 를 한 터미널에서 켠다 (아래 bt_xml 을 패키지에서 찾는다)
+#
+# 자주 바꾸는 값: inflation_radius(두 곳), max_vel_x(속도). 바꾼 뒤에는 Nav2 를 껐다 켠다
+# 전체 흐름: bt_navigator -> planner_server(길) -> controller_server(속도) -> velocity_smoother -> collision_monitor -> 로봇
+
+# 이동 전체를 지휘한다. 목표를 받아 길 계산, 주행, 막혔을 때의 행동을 BT(행동 순서 파일)대로 시킨다
+bt_navigator:
+  ros__parameters:
+    default_nav_to_pose_bt_xml: $(find-pkg-share swat_patrol)/config/nav_to_pose_no_reverse.xml   # 후진(BackUp)을 뺀 것
+    default_nav_through_poses_bt_xml: $(find-pkg-share swat_patrol)/config/nav_through_poses_no_reverse.xml   # 후진(BackUp)을 뺀 것
+    enable_stamped_cmd_vel: true
+    global_frame: map   # 지도 기준 좌표
+    robot_base_frame: base_link
+    odom_topic: odom
+    bt_loop_duration: 10
+    default_server_timeout: 20   # 다른 노드의 답을 기다리는 시간 ms
+    wait_for_service_timeout: 10000   # 다른 노드를 찾는 시간 ms. 와이파이가 느리면 1초로는 모자랐다 (원래 1000)
+    action_server_result_timeout: 900.0
+    navigators: ["navigate_to_pose", "navigate_through_poses"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+    navigate_through_poses:
+      plugin: "nav2_bt_navigator::NavigateThroughPosesNavigator"
+    error_code_names:
+      - compute_path_error_code
+      - follow_path_error_code
+
+# 전체 길을 따라가도록 바로 다음 속도를 정한다
+controller_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    controller_frequency: 20.0   # 속도를 1초에 20번 계산
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 2.0   # 잠깐 막혀도 이만큼(초) 새 길을 기다린 뒤 포기한다 (원래 0.3. swat 과 같은 값)
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+    use_realtime_priority: false
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.5   # movement_time_allowance 초 안에 이만큼(m) 못 움직이면 "Failed to make progress"
+      movement_time_allowance: 10.0   # 초
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.10   # 목표에서 이 안이면 도착 m (원래 0.25. 도크 앞에 정확히 서야 도킹이 된다)
+      yaw_goal_tolerance: 0.25   # 방향 오차가 이 안이면 도착 rad (약 14도)
+    # RPP: 경로 위 조금 앞의 점(당근)을 정하고 그 점을 계속 쫓아간다. 길을 그대로 따라가므로 U자 길에서 벽 쪽으로 끌리지 않는다
+    # 전에 쓰던 DWB 는 (3.99, -0.76) 에서 벽을 보고 멈췄다. 값은 swat 의 nav_params.py 와 같다
+    FollowPath:
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 0.26   # 평소 속도 m/s (로봇 최고 속도)
+      lookahead_dist: 0.27   # 쫓아갈 점까지의 거리 m. 크면 부드럽지만 모서리를 질러간다
+      use_velocity_scaled_lookahead_dist: false
+      transform_tolerance: 0.2
+      min_approach_linear_velocity: 0.06   # 목표 앞에서 줄이는 가장 느린 속도 m/s
+      approach_velocity_scaling_dist: 0.35   # 목표가 이 안이면 속도를 줄인다 m
+      use_rotate_to_heading: true   # 방향이 많이 다르면 제자리에서 먼저 돈다
+      rotate_to_heading_min_angle: 0.35   # 이보다 많이 어긋나면 제자리 회전 rad (약 20도)
+      rotate_to_heading_angular_vel: 0.55   # 그때 도는 속도 rad/s
+      max_angular_accel: 10.0   # 작으면 안 된다. 측정한 회전 속도가 무선으로 늦게 와서, 돌던 쪽으로 계속 돌다가 뒤늦게 반대로 꺾는다. 급하게 도는 것은 velocity_smoother 가 막는다 (swat v13b 와 같은 값)
+      allow_reversing: false   # 후진하지 않는다
+      use_collision_detection: true   # 곧 부딪힐 것 같으면 멈춘다
+      max_allowed_time_to_collision_up_to_carrot: 1.0
+      use_regulated_linear_velocity_scaling: true   # 급하게 꺾이는 곳에서 속도를 줄인다
+      regulated_linear_scaling_min_radius: 0.45   # 이보다 급한 곡선이면 줄인다 m
+      regulated_linear_scaling_min_speed: 0.1   # 그래도 이보다 느려지지는 않는다 m/s
+      use_cost_regulated_linear_velocity_scaling: false   # 벽에 가깝다는 이유로는 속도를 줄이지 않는다
+# 로봇 주변 3 m x 3 m 의 장애물 지도. 바로 앞을 피할 때 쓴다
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      enable_stamped_cmd_vel: true
+      update_frequency: 5.0   # 1초에 5번 새로 그림
+      publish_frequency: 2.0
+      global_frame: odom   # 바퀴로 계산한 위치 기준. 그래서 RViz 에서 지도보다 기울어 보일 수 있다
+      robot_base_frame: base_link
+      rolling_window: true   # 로봇을 따라 움직이는 지도
+      width: 3   # 가로 m
+      height: 3   # 세로 m
+      resolution: 0.06   # 한 칸의 크기 m
+      footprint: "[[ 0.189,  0.000],
+                  [ 0.134, -0.134],
+                  [ 0.000, -0.189],
+                  [-0.134, -0.134],
+                  [-0.189,  0.000],
+                  [-0.134,  0.134],
+                  [ 0.000,  0.189],
+                  [ 0.134,  0.134]]"
+      plugins: ["static_layer", "voxel_layer", "inflation_layer"]   # 겹쳐 그리는 층: 지도 벽, 라이다로 본 물건, 인플레이션
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 4.0   # 클수록 벽에서 멀어질 때 비용이 빨리 줄어든다
+        inflation_radius: 0.22   # 벽에서 로봇 중심까지 m. 로봇 반지름은 0.19
+      voxel_layer:
+        plugin: "nav2_costmap_2d::VoxelLayer"
+        enabled: true
+        publish_voxel_map: true
+        origin_z: 0.0
+        z_resolution: 0.05
+        z_voxels: 16
+        max_obstacle_height: 2.0
+        mark_threshold: 0
+        observation_sources: scan
+        scan:
+          topic: scan
+          max_obstacle_height: 2.0
+          clearing: true   # 라이다가 지나간 빈 곳은 물건을 지운다
+          marking: true   # 라이다가 닿은 곳에 물건을 그린다
+          data_type: "LaserScan"
+          raytrace_max_range: 3.0   # 이 거리까지 지운다 m
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.5   # 이 거리까지 그린다 m
+          obstacle_min_range: 0.0
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      always_send_full_costmap: true
+
+# 지도 전체의 장애물 지도. 어느 길로 갈지 계산할 때 쓴다
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      enable_stamped_cmd_vel: true
+      update_frequency: 1.0   # 1초에 1번 새로 그림
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_link
+      footprint: "[[ 0.189,  0.000],
+                  [ 0.134, -0.134],
+                  [ 0.000, -0.189],
+                  [-0.134, -0.134],
+                  [-0.189,  0.000],
+                  [-0.134,  0.134],
+                  [ 0.000,  0.189],
+                  [ 0.134,  0.134]]"
+      resolution: 0.06
+      track_unknown_space: true   # 지도에 없는 곳을 "모름"으로 남긴다
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]   # 겹쳐 그리는 층: 지도 벽, 라이다로 본 물건, 인플레이션
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: scan
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 4.0
+        inflation_radius: 0.35   # 벽에서 로봇 중심까지 m. 크게 잡아야 길이 벽에 붙지 않고 가운데로 난다
+      always_send_full_costmap: true
+
+# 글로벌 코스트맵을 보고 목표까지의 전체 길을 계산한다
+planner_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    #expected_planner_frequency: 20.0
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_navfn_planner::NavfnPlanner"   # 가장 비용이 적은 길을 찾는다
+      tolerance: 0.5   # 목표에 못 가면 이 안의 가까운 곳까지 길을 낸다 m
+      use_astar: false
+      allow_unknown: true   # 모르는 곳으로도 길을 낼 수 있다
+
+# 길을 매끄럽게 다듬는다. 우리 BT 에서는 부르지 않는다
+smoother_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      do_refinement: true
+
+# 정해진 동작: 제자리 회전(순찰의 360도 회전), 기다리기 등
+behavior_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "drive_on_heading", "assisted_teleop", "wait"]   # 원래 있던 backup(후진)을 뺐다
+    spin:
+      plugin: "nav2_behaviors::Spin"
+    drive_on_heading:
+      plugin: "nav2_behaviors::DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors::Wait"
+    assisted_teleop:
+      plugin: "nav2_behaviors::AssistedTeleop"
+    global_frame: map
+    local_frame: odom
+    robot_base_frame: base_link
+    transform_tolerance: 0.1
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 0.5   # 360도 회전할 때 최고 속도 rad/s (약 29도/초, 한 바퀴 약 13초). 천천히 살펴보려고 1.0 에서 줄였다
+    min_rotational_vel: 0.3   # 회전할 때 가장 느린 속도 rad/s
+    rotational_acc_lim: 3.2
+
+# 여러 지점을 이어서 가는 기능. 우리 순찰은 쓰지 않는다
+waypoint_follower:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    loop_rate: 20
+    stop_on_failure: false
+    action_server_result_timeout: 900.0
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: true
+      waypoint_pause_duration: 200
+
+# 속도가 갑자기 바뀌지 않게 다듬는다
+velocity_smoother:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    smoothing_frequency: 20.0
+    scale_velocities: False
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.26, 0.0, 1.0]   # [앞뒤, 옆, 회전] 최고 속도
+    min_velocity: [-0.26, 0.0, -1.0]   # [앞뒤, 옆, 회전] 반대쪽 한계
+    max_accel: [2.5, 0.0, 3.2]
+    max_decel: [-2.5, 0.0, -3.2]
+    odom_topic: "odom"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0   # 이만큼(초) 명령이 없으면 멈춘다
+
+# 마지막 안전장치. 부딪히기 직전이거나 라이다가 끊기면 속도를 줄이거나 세운다
+collision_monitor:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    base_frame_id: "base_link"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.2
+    source_timeout: 1.0   # 라이다가 이보다 오래(초) 안 들어오면 로봇을 세운다
+    base_shift_correction: True
+    stop_pub_timeout: 2.0
+    # Polygons represent zone around the robot for "stop", "slowdown" and "limit" action types,
+    # and robot footprint for "approach" action type.
+    polygons: ["FootprintApproach"]
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      footprint_topic: "local_costmap/published_footprint"
+      time_before_collision: 1.2   # 이 시간(초) 안에 부딪힐 것 같으면 속도를 줄인다
+      simulation_time_step: 0.1
+      min_points: 6   # 라이다 점이 이만큼 있어야 장애물로 본다
+      visualize: False
+      enabled: True
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "scan"
+      min_height: 0.15
+      max_height: 2.0
+      enabled: True
+
+# Nav2 의 도킹 기능. 지금 순찰은 쓰지 않고 로봇의 dock, undock 을 직접 부른다
+docking_server:
+  ros__parameters:
+    enable_stamped_cmd_vel: true
+    controller_frequency: 50.0
+    initial_perception_timeout: 5.0
+    wait_charge_timeout: 5.0
+    dock_approach_timeout: 30.0
+    undock_linear_tolerance: 0.05
+    undock_angular_tolerance: 0.1
+    max_retries: 3
+    base_frame: "base_link"
+    fixed_frame: "odom"
+    dock_backwards: false
+    dock_prestaging_tolerance: 0.5
+
+    # Types of docks
+    dock_plugins: ['simple_charging_dock']
+    simple_charging_dock:
+      plugin: 'opennav_docking::SimpleChargingDock'
+      docking_threshold: 0.05
+      staging_x_offset: -0.7
+      use_external_detection_pose: true
+      use_battery_status: false # true
+      use_stall_detection: false # true
+
+      external_detection_timeout: 1.0
+      external_detection_translation_x: -0.18
+      external_detection_translation_y: 0.0
+      external_detection_rotation_roll: -1.57
+      external_detection_rotation_pitch: -1.57
+      external_detection_rotation_yaw: 0.0
+      filter_coef: 0.1
+
+    # Dock instances
+    # The following example illustrates configuring dock instances.
+    # docks: ['home_dock']  # Input your docks here
+    # home_dock:
+    #   type: 'simple_charging_dock'
+    #   frame: map
+    #   pose: [0.0, 0.0, 0.0]
+
+    controller:
+      k_phi: 3.0
+      k_delta: 2.0
+      v_linear_min: 0.15
+      v_linear_max: 0.15
+
+# 위 노드들을 순서대로 켠다. 다 켜지면 "Managed nodes are active" 가 나온다
+lifecycle_manager_navigation:
+  ros__parameters:
+    bond_timeout: 0.0   # 켜졌다는 신호(bond)를 기다리지 않는다. 와이파이가 느리면 늦게 와서 Nav2 켜기를 포기했다 (원래 10.0)

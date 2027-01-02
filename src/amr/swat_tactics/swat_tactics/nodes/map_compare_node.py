@@ -24,7 +24,6 @@ from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer, TransformException
 
 from swat_interfaces.msg import MapObject, MapObjects, MissionState
-from swat_interfaces.ros import json_publisher, json_subscription
 
 from ..core.geometry import wrap
 from ..core.grid import NEW_OBJECT, GridSpec, from_occupancy, to_occupancy
@@ -48,10 +47,10 @@ class MapCompareNode(Node):
         self.tf = {r: Buffer() for r in self.robots}
         self.scan, self.last = {}, {}
         self.started = False                            # 두 로봇이 준비되기 전에는 짝을 못 지워 짝이 새 물체로 잡힌다
-        json_subscription(self, MissionState, '/swat/mission_state', self.on_mission, 10)
+        self.create_subscription(MissionState, '/swat/mission_state', self.on_mission, 10)
         self.pub_map = self.create_publisher(OccupancyGrid, '/swat/map', LATCHED)
         self.pub_seen = self.create_publisher(OccupancyGrid, '/swat/seen', LATCHED)
-        self.pub_objects = json_publisher(self, MapObjects, '/swat/new_objects', 10)
+        self.pub_objects = self.create_publisher(MapObjects, '/swat/new_objects', 10)
         self.create_subscription(OccupancyGrid, f'/{self.robots[0]}/map', self.on_map, LATCHED)
         self.pub_tf = []
         for r in self.robots:

@@ -73,26 +73,32 @@ def test_작은_방_경계_자리는_들어가는_길을_막지_않는다(demo):
         assert math.hypot(first.x + t * (end.x - first.x) - second.x, first.y + t * (end.y - first.y) - second.y) > 2 * BODY + .05
 
 
-@pytest.mark.parametrize('name', ['A', 'A1'])
+@pytest.mark.parametrize('name', ['A', 'A1', '복도'])
 def test_방의_바닥을_모두_볼_수_있다(demo, search, name):
-    """혼자서 다음 자리 고르기를 되풀이해도 98% 넘게 확인하고 스스로 끝낸다."""
-    search.seen[:] = False
-    search.tries[:] = 0
-    search.visited.clear()
-    room = demo.rooms[name]
-    region, p = search.region(room, demo.children(name)), solo_entry_poses(room.door, demo.tuning)[0]
-    for _ in range(40):
-        search.look(p)
-        search.arrived(p)
-        q = search.next_view(region, p)
-        if q is None:
-            break
-        p = q
+    """혼자서 다음 자리 고르기를 되풀이해도 거의 다 확인하고 스스로 끝낸다. 후보 자리를 무작위로 뽑으므로 여섯 번의 평균으로 본다(가는 길에 보는 것은 안 넣어 실제보다 낮게 나온다)."""
+    room, seen, open_seen = demo.areas()[name], [], []
+    region = search.region(room, demo.children(name))
+    open_floor = region & (search.dist > .15)
+    for seed in range(6):
+        search.random = np.random.default_rng(seed)
+        search.seen[:] = False
+        search.tries[:] = 0
+        search.visited.clear()
+        p = solo_entry_poses(room.door, demo.tuning)[0] if name in demo.rooms else demo.start['robot1']
+        for _ in range(40):
+            search.look(p)
+            search.arrived(p)
+            q = search.next_view(region, p)
+            if q is None:
+                break
+            p = q
+        assert q is None
+        seen.append(search.coverage(region))
+        open_seen.append((open_floor & search.seen).sum() / open_floor.sum())
     # SLAM 맵은 벽 선이 울퉁불퉁해 벽에 붙은 칸 몇 개가 안 보인다. 벽에서 15 cm 넘게 떨어진 바닥은 거의 다 봐야 한다
     slam = demo.map_file.endswith('SWAT_map.yaml')
-    open_floor = region & (search.dist > .15)
-    assert q is None and search.coverage(region) > (.96 if slam else .98)
-    assert (open_floor & search.seen).sum() / open_floor.sum() > .98
+    assert np.mean(seen) > (.96 if slam else .97) and min(seen) > .93
+    assert np.mean(open_seen) > .97 and min(open_seen) > .94
 
 
 def test_대기_자리를_직접_적을_때는_문밖_두_자리여야_한다():
@@ -275,3 +281,39 @@ def test_칸막이_너머를_보이는_곳으로_착각하지_않는다(fresh, d
         p = fresh.free_spot(Pose(x, y, 0.))
         yaw = fresh.idle_yaw(whole(fresh, demo), p)
         assert abs(wrap(yaw - math.pi)) > .5, (x, y)
+
+
+def test_문_옆_코너의_짝은_들어가는_길을_막지_않고_안을_본다(demo, search):
+    """짝이 들어간 뒤에 자리를 옮기면 그동안 방을 등진다(실물 v13b). 처음부터 끝까지 서 있을 자리여야 한다."""
+    room, floor = demo.rooms['A1'], search.region(demo.rooms['A1'])
+    guard, lead = room.guard, next(p for p in room.stack if p != room.guard)
+    assert gap(search, guard) >= demo.tuning.clearance
+    assert (search.floor_view(guard, 3.) & floor).sum() * search.spec.res ** 2 > .4
+    way = [lead, *room.entry]
+    for a, b in zip(way, way[1:]):
+        for t in np.linspace(0, 1, 30):
+            x, y = a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)
+            assert math.hypot(x - guard.x, y - guard.y) > demo.tuning.partner_distance
+            assert gap(search, Pose(x, y, 0.)) >= .23
+
+
+def test_작은_방은_문턱에서_왼쪽_구석이_먼저_보인다(demo, search):
+    """실물 v13b 에서 robot2 가 문 바로 왼쪽 구석을 한참 뒤에 봤다. 문턱에서 그 구석을, 다음 자리에서 가림막 뒤를 확인한다."""
+    floor = search.region(demo.rooms['A1']) & (search.dist > .1)
+    corner = floor & (search.X > .85) & (search.X < 1.40) & (search.Y > 2.5) & (search.Y < 2.95)
+    behind = floor & (search.X > .8) & (search.X < 1.4) & (search.Y > 1.5) & (search.Y < 2.4)
+    share = lambda p, m: (search.floor_view(p) & m).sum() / m.sum()
+    _, left, inside = demo.rooms['A1'].entry
+    assert share(left, corner) > .8 and share(inside, behind) > .8
+
+
+def test_마지막_목격_위치를_먼저_본다(demo, search):
+    room = demo.rooms['A']
+    search.seen[:] = False
+    region, me = search.region(room), Pose(3.3, .8, math.pi)
+    picks = {}
+    for spot in ((2.0, .4), (2.0, 3.2)):
+        search.random = np.random.default_rng(0)
+        g = search.next_view(region, me, first=spot)
+        picks[spot] = np.hypot(search.X - spot[0], search.Y - spot[1])[search.visible(g, search.hfov, reach=1.6) & region]
+    assert (picks[(2.0, .4)] < .5).sum() > 10

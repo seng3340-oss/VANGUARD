@@ -14,7 +14,8 @@ PEOPLE = ('terrorist', 'hostage')           # 발견하면 짝이 합류하는 �
 OBJECTS = ('bomb', 'bag')                   # 두 방향 확인이 필요한 대상
 OBSTACLES = ('box', 'transparent_box')      # 피해 가기만 하면 되는 대상
 UNKNOWN = 'unknown'                         # 라이다로만 찾아 종류를 모르는 물체
-MIN_CONFIDENCE = 0.5
+ALIAS = {'hazard': 'bag'}                   # 인지 모델의 이름 -> 우리 이름. hazard 는 폭탄처럼 보이는 검은 가방
+MIN_CONFIDENCE = 0.35                       # 팀 인지 모델(amr_camera)의 기준과 같다
 MIN_HITS = 3
 MERGE_RADIUS = 0.6                          # 이 거리 안의 같은 종류는 같은 대상 m
 TWO_VIEW_ANGLE = 60.                       # 두 방향이 이만큼 달라야 '다른 방향'으로 본다. 좁은 맵은 yaml 의 tuning 에서 줄인다 (도)
@@ -79,6 +80,7 @@ class TargetRegistry:
 
     def add(self, label, confidence, x, y, robot_x, robot_y):
         """탐지 하나를 넣는다. 이번에 처음 인정되거나 확정된 대상이면 (대상, 무엇이 바뀌었는지)를 돌려준다."""
+        label = ALIAS.get(label, label)
         if confidence < MIN_CONFIDENCE:
             return None, ''
         group = lambda name: 'object' if name in OBJECTS else name
