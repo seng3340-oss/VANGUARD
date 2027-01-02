@@ -59,10 +59,19 @@ python src/vision/cctv/detecting/tools/prepare_assets.py --check
 python -c "import rclpy, cv2, torch, ultralytics, yaml, PIL; print(torch.cuda.is_available())"
 # colcon이 없다면 sudo apt install python3-colcon-common-extensions
 python /usr/bin/colcon build --packages-up-to detecting vanguard_interface
-source install/setup.bash
+# 현재 터미널에 방금 빌드한 VANGUARD 패키지를 추가한다.
+source ./install/local_setup.bash
+
+# 두 경로가 모두 현재 VANGUARD의 install 디렉터리 아래인지 확인한다.
+ros2 pkg prefix detecting
+python -c 'from importlib.util import find_spec; print(find_spec("detecting.node").origin)'
 export ROS_DOMAIN_ID=8
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ```
+빌드만으로는 현재 터미널의 ROS 환경이 바뀌지 않는다. 새 터미널에서도 ROS Jazzy와 Python 가상환경을 준비한 뒤 VANGUARD 루트에서 `source ./install/local_setup.bash`를 실행한다.
+
+위 두 명령 중 하나라도 `rokey_ws` 등 다른 워크스페이스를 가리키면 `~/.bashrc`에서 같은 이름의 패키지가 있는 워크스페이스를 자동으로 불러오는 줄을 확인한다. VANGUARD용 터미널에서는 그 줄을 비활성화하고 새 터미널을 열어 위의 환경 설정과 경로 확인을 반복한다.
+
 colcon이 다른 위치에 설치되어 있으면 해당 경로 사용. venv와 ROS가 Python 3.12 ABI를 공유해야 한다.
 
 ### 관제의 상황 발생 버튼
