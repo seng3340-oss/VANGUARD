@@ -9,7 +9,6 @@ from rclpy.node import Node
 from sensor_msgs.msg import Image
 
 from swat_interfaces.msg import MissionState
-from swat_interfaces.ros import json_subscription
 
 
 class Record(Node):
@@ -18,7 +17,7 @@ class Record(Node):
         self.out = self.declare_parameter('out', '/tmp/swat_gazebo.avi').value
         self.video, self.rows, self.state = None, [], None
         self.create_subscription(Image, '/gz/top', self.on_image, 10)
-        json_subscription(self, MissionState, '/swat/mission_state', lambda m: setattr(self, 'state', m), 10)
+        self.create_subscription(MissionState, '/swat/mission_state', lambda m: setattr(self, 'state', m), 10)
 
     def on_image(self, m):
         if self.state is None or self.state.state == 'STANDBY':

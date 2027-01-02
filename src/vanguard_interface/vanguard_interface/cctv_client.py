@@ -8,7 +8,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
-from vanguard_msgs.srv import StartSituation
+from vanguard_interface.srv import StartSituation
 
 
 START_SITUATION_SERVICE = "/detecting/start_situation"
@@ -81,15 +81,18 @@ class CctvClient:
         finally:
             if not pending.done():
                 pending.cancel()
-        if response.situation_id != situation_id:
+        # StartSituation 응답의 situation은 관제와 CCTV가 공유하는 Situation.msg다.
+        # DB와 HTTP에서는 기존 필드 구조를 사용하므로 ROS 메시지는 여기서 한 번만 풀어 준다.
+        situation = response.situation
+        if situation.situation_id != situation_id:
             raise ConnectionError("CCTV 응답의 상황 ID가 요청과 다릅니다.")
 
         # 실패한 서비스의 PointStamped 기본값도 (0, 0, 0)이다. 좌표가 원점인 성공
         # 응답과 구분하기 위해 실패하면 위치 객체 자체를 null로 전달한다.
         position = None
         if response.success:
-            point = response.position.point
-            header = response.position.header
+            point = situation.position.point
+            header = situation.position.header
             position = {
                 "frame_id": header.frame_id,
                 "stamp": {"sec": header.stamp.sec, "nanosec": header.stamp.nanosec},

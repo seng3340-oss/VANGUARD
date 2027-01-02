@@ -6,19 +6,40 @@
   <maintainer email="lee@todo.todo">Lee</maintainer>
   <license>TODO: License declaration</license>
 
-  <!-- 기존 노드에 구독을 등록하고 영상, 배터리, 오도메트리 메시지를 읽는 데 필요한 의존성이다. -->
-  <!-- 기존 Python 클라이언트가 상황 발생 서비스를 호출할 때 사용하는 공통 규격이다. -->
-  <exec_depend>vanguard_msgs</exec_depend>
+  <!-- 구독기와 같은 ament_python 패키지에서 msg와 srv의 Python 바인딩을 생성한다. -->
+  <buildtool_depend>ament_python</buildtool_depend>
+  <build_depend>python3-dev</build_depend>
+  <build_depend>python3-setuptools</build_depend>
+  <build_depend>ament_index_python</build_depend>
+  <build_depend>python3-numpy</build_depend>
+  <build_depend>rosidl_cli</build_depend>
+  <build_depend>rosidl_generator_c</build_depend>
+  <build_depend>rosidl_generator_py</build_depend>
+  <build_depend>rosidl_typesupport_c</build_depend>
+  <build_depend>rosidl_typesupport_fastrtps_c</build_depend>
+  <build_depend>rosidl_typesupport_introspection_c</build_depend>
+  <build_depend>rosidl_typesupport_fastrtps_cpp</build_depend>
+  <build_depend>rosidl_runtime_cpp</build_depend>
+  <build_depend>fastcdr</build_depend>
+  <depend>geometry_msgs</depend>
+  <depend>service_msgs</depend>
+  <exec_depend>rosidl_default_runtime</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <member_of_group>rosidl_interface_packages</member_of_group>
+
+  <!-- 기존 노드에서 영상, 배터리, 오도메트리 메시지를 읽는 데 필요한 의존성이다. -->
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
 
-  <!-- AMR 작업 상태는 표준 문자열 토픽으로 전달된다. -->
+  <!-- 기존 문자열 방식의 상태와 관제 명령도 사용할 수 있다. -->
   <exec_depend>std_msgs</exec_depend>
-  <!-- AMR 팀에서 제공하는 명령 토픽과 JSON 요청·응답 클라이언트를 사용한다. -->
-  <exec_depend>swat_interfaces</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <!-- 동일한 빌드 규칙을 쓰고, 실행 시에는 원래 AMR 패키지 이름의 자료형을 직접 사용한다. -->
+  <depend>swat_interfaces</depend>
   <!-- FastAPI의 ROS 관제 노드에서 표준 메시지 필드를 변환한다. -->
   <exec_depend>rosidl_runtime_py</exec_depend>
+  <test_depend>python3-pytest</test_depend>
 
   <!-- 빌드 도구가 파이썬 패키지로 설치하도록 빌드 유형을 지정한다. -->
   <export>

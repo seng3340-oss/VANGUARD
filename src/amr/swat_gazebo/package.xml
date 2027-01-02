@@ -7,6 +7,7 @@
   <license>Apache-2.0</license>
   <exec_depend>swat_tactics</exec_depend>
   <exec_depend>swat_sim</exec_depend>
+  <exec_depend>swat_interfaces</exec_depend>
   <exec_depend>ros_gz_sim</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>
   <export><build_type>ament_python</build_type></export>

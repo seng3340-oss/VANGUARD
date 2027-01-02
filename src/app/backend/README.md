@@ -48,7 +48,7 @@ VANGUARD_ROS_MONITOR=1 python -m uvicorn app.main:app
 | CCTV 탐지 | `/cam/detect` (`std_msgs/msg/String`, JSON) | 상황 ID, 추적·가림·상실 건수, 마지막 수신 시각을 실시간 관제에 표시합니다. |
 | AMR 배터리·이동 | 각 로봇의 `battery_state`, `odom` | 배터리, 이동 속도와 연결 상태를 실시간 화면에 표시합니다. |
 | AMR 지도 위치 | 각 로봇의 `tactical_status`, `amcl_pose` | 작업 상태에서 `position_valid=true`인 좌표를 `robot_positions`에 기록합니다. 통합 지도는 `site`, 개별 지도는 `map` 좌표를 씁니다. |
-| AMR 작업 상태 | `/robot2/tactical_status`, `/robot8/tactical_status` | `robots`에 장비를 등록하고 각 장비의 작업 번호가 바뀔 때마다 새 `robot_tasks` 구간을 엽니다. |
+| AMR 작업 상태 | `/robot2/tactical_status`, `/robot8/tactical_status` (`swat_interfaces/msg/TacticalStatus`) | `robots`에 장비를 등록하고 각 장비의 작업 번호가 바뀔 때마다 새 `robot_tasks` 구간을 엽니다. |
 | 지도 | `/swat/map` (`nav_msgs/msg/OccupancyGrid`) | 수신한 격자와 같은 프레임의 로봇 위치를 표시합니다. |
 
 - 로봇별 작업 상태를 처음 받은 뒤에는 해당 토픽을 2초 동안 받지 못하면 화면에 수신 중단으로 표시합니다. 영상과 배터리의 수신 상태는 별도로 확인합니다.

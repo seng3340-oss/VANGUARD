@@ -2,7 +2,7 @@
 
 | 폴더 | 내용 |
 |---|---|
-| `swat_interfaces/` | 통신 규격(JSON). 관제에 줄 표는 그 안의 README |
+| [`swat_interfaces/`](swat_interfaces/README.md) | ROS 2 메시지 7종, 좌표 서비스와 관제용 명령 클라이언트 (ament_python) |
 | `swat_tactics/` | 임무 알고리즘(순찰, 교차 진입, 수색, 엄호, 합류)과 Nav2 연결. 움직임 코드는 실물에서 전체 임무를 마친 것과 같고, JSON 통신으로 바꾼 뒤에는 가상에서만 확인 |
 | `swat_sim/` | 화면 없는 가상 로봇 두 대(시험용) |
 | `swat_gazebo/` | 가제보 시연장과 터틀봇4 두 대, 실물 움직임 측정값(시험용) |

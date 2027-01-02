@@ -41,7 +41,7 @@ python src/vision/cctv/detecting/tools/prepare_assets.py --check
 |---|---|---|
 | /cam1/rgb/compressed | sensor_msgs/msg/CompressedImage | 동일 |
 | /cam/detect | detecting_interfaces/msg/ThreatTrackArray | std_msgs/msg/String |
-| /detecting/start_situation | vanguard_msgs/srv/StartSituation | vanguard_msgs/srv/StartSituation |
+| /detecting/start_situation | vanguard_interface/srv/StartSituation | vanguard_interface/srv/StartSituation |
 | /detecting/end_situation | detecting_interfaces/srv/EndSituation | std_msgs/msg/String |
 | /detecting/end_situation/response | 서비스 응답 | std_msgs/msg/String |
 
@@ -77,13 +77,13 @@ colcon이 다른 위치에 설치되어 있으면 해당 경로 사용. venv와 
 ### 관제의 상황 발생 버튼
 
 1. `/cam/detect`가 마지막으로 발행된 직후 상황 ID와 위치, 좌표계, 관측 시각을 잠금 안에서 복사한다. 영상은 그대로 발행한다.
-2. 기본 JSON 모드와 typed 모드 모두 [StartSituation 서비스](../../../vanguard_msgs/srv/StartSituation.srv)를 제공한다. 활성 상황 ID와 다른 요청, 최초 발행 전 요청, 최신 위치가 유효하지 않은 요청은 거절한다. 마지막 좌표가 무효인 경우 유효한 새 관측을 기다린다.
+2. 기본 JSON 모드와 typed 모드 모두 [StartSituation 서비스](../../../vanguard_interface/srv/StartSituation.srv)를 제공한다. 응답의 `situation`은 [Situation.msg](../../../vanguard_interface/msg/Situation.msg)이며, `situation_id`와 `position`을 포함한다. 활성 상황 ID와 다른 요청, 최초 발행 전 요청, 최신 위치가 유효하지 않은 요청은 거절한다. 마지막 좌표가 무효인 경우 유효한 새 관측을 기다린다.
 3. 요청이 성공하면 탐지 발행만 멈춘다. 같은 ID를 다시 요청하면 최초에 확정한 위치를 반환한다. 종료할 때 빈 배열을 한 번 보내 다음 탐지 구간과 구분한다. 서비스는 녹화와 장비의 영상 전송 주기에 영향을 주지 않는다.
 4. 아래 합성 시험에서 `SID`를 확인한 후 종료 요청 전에 같은 터미널에서 다음을 실행한다.
 
 ```bash
 ros2 service type /detecting/start_situation
-ros2 service call /detecting/start_situation vanguard_msgs/srv/StartSituation "{situation_id: $SID}"
+ros2 service call /detecting/start_situation vanguard_interface/srv/StartSituation "{situation_id: $SID}"
 ```
 
 관제 FastAPI가 서비스 응답을 받으면 열린 관제 화면 전체에서 좌표를 공유한다. CLI에서 직접 호출하면 응답은 해당 CLI로 돌아가며 관제는 토픽 미수신으로 표시한다. 재시도는 동일 ID를 사용한다.

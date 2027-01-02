@@ -1,0 +1,8 @@
+# 화면에 표시된 탐지 ID를 보내 새 상황에 이전 클릭이 적용되지 않도록 한다.
+uint64 situation_id
+---
+# 좌표를 확정하고 해당 상황의 탐지 발행을 멈춘 경우에만 true를 반환한다.
+bool success
+string message
+# 실패하더라도 요청 ID는 되돌려 준다. 좌표는 success가 true일 때만 유효하다.
+vanguard_interface/Situation situation

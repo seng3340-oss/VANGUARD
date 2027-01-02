@@ -14,7 +14,6 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 from swat_interfaces.msg import Detection, MissionState
-from swat_interfaces.ros import json_publisher, json_subscription
 from swat_sim import demo_site as D
 from swat_sim.two_robots import HFOV
 from swat_sim.worlds import WORLDS
@@ -31,10 +30,10 @@ class Judge(Node):
         self.event, self.floor, self.g = False, D.floor(), np.random.default_rng(3)
         self.at, self.path, self.hits, self.touch, self.k = {}, dict.fromkeys(ROBOTS, 0.), dict.fromkeys(ROBOTS, 0), {}, 0
         self.truth = self.create_publisher(String, '/swat_sim/truth', 10)
-        self.det = {r: json_publisher(self, Detection, f'/{r}/detections', 10) for r in ROBOTS}
+        self.det = {r: self.create_publisher(Detection, f'/{r}/detections', 10) for r in ROBOTS}
         for r in ROBOTS:
             self.create_subscription(Odometry, f'/gz/{r}/truth', lambda m, r=r: self.on_truth(r, m), 20)
-        json_subscription(self, MissionState, '/swat/mission_state', self.on_mission, 10)
+        self.create_subscription(MissionState, '/swat/mission_state', self.on_mission, 10)
 
     def on_mission(self, m):
         if m.mode >= 2 and not self.event:

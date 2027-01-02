@@ -25,10 +25,10 @@ flowchart LR
 
 | 기능 | 이름 | 구현 방식 | 관제에서 쓰는 경로 |
 |---|---|---|---|
-| 순찰 시작 | `/swat/start_patrol` | 요청·응답 토픽 한 쌍, 같은 이름의 Trigger 서비스도 제공 | `amr_pub start_patrol`은 토픽 사용 |
-| 정지 | `/swat/stop` | 요청·응답 토픽 한 쌍, 같은 이름의 Trigger 서비스도 제공 | `amr_pub stop`은 토픽 사용 |
-| 좌표 출동 | `/swat/declare_emergency` | 요청·응답 토픽 한 쌍 | AMR 패키지의 `swat_interfaces command`에서 지원. `amr_pub`의 선택지는 순찰과 정지 두 개 |
-| CCTV 상황 발생 | `/detecting/start_situation` | `vanguard_msgs/srv/StartSituation` 서비스 | CctvClient가 화면에서 선택한 ID로 요청한다. |
+| 순찰 시작 | `/swat/start_patrol` | `std_srvs/srv/Trigger` 서비스 | `amr_pub start_patrol` → mission_manager |
+| 정지 | `/swat/stop` | `std_srvs/srv/Trigger` 서비스 | `amr_pub stop` → mission_manager |
+| 좌표 출동 | `/swat/declare_emergency` | `swat_interfaces/srv/DeclareEmergency` 서비스 | 관제 → mission_manager |
+| CCTV 상황 발생 | `/detecting/start_situation` | `vanguard_interface/srv/StartSituation` 서비스 | CctvClient가 화면에서 선택한 ID로 요청한다. |
 | CCTV 상황 종료 | `/detecting/end_situation` | 기본 JSON 모드는 요청·응답 토픽 한 쌍. 선택형 typed 모드는 서비스 | FastAPI의 CctvClient는 JSON 토픽 사용 |
 | 경로 이동·회전 | `/{r}/navigate_to_pose`, `/{r}/follow_path`, `/{r}/spin` | Nav2 액션 | 각 로봇의 tactical_search가 호출 |
 
@@ -47,8 +47,8 @@ flowchart LR
 | `/{r}/oakd/rgb/image_raw/compressed` | 토픽 | `sensor_msgs/msg/CompressedImage` | OAK-D → amr_sub, 관제 | format, data. 로봇 RGB 영상 | 센서 |
 | `/{r}/odom` | 토픽 | `nav_msgs/msg/Odometry` | 로봇 → amr_sub, 관제 | header.frame_id, child_frame_id, pose.pose, twist.twist | 센서 |
 | `/{r}/battery_state` | 토픽 | `sensor_msgs/msg/BatteryState` | 로봇 → amr_sub, 관제 | percentage는 0에서 1 사이 비율. 미측정 시 NaN 가능 | 센서 |
-| `/{r}/tactical_status` | 토픽 | `std_msgs/msg/String` · JSON TacticalStatus | tactical_search → amr_sub, 관제, mission_manager, 상대 로봇 | 작업 진행·준비·맵 위치. 목표 5 Hz | Reliable 10 |
-| `/swat/mission_state` | 토픽 | `std_msgs/msg/String` · JSON MissionState | mission_manager → amr_sub, 관제, tactical_search, map_compare | 임무 상태·모드·로봇 목록. 목표 5 Hz | Reliable 10 |
+| `/{r}/tactical_status` | 토픽 | `swat_interfaces/msg/TacticalStatus` | tactical_search → amr_sub, 관제, mission_manager, 상대 로봇 | 작업 번호와 상태, 준비 여부, 현장 좌표 및 설명 | Reliable 10 |
+| `/swat/mission_state` | 토픽 | `swat_interfaces/msg/MissionState` | mission_manager → amr_sub, 관제, tactical_search, map_compare | 임무 상태·모드·로봇 목록. 목표 5 Hz | Reliable 10 |
 | `/{r}/amcl_pose` | 토픽 | `geometry_msgs/msg/PoseWithCovarianceStamped` | AMCL → 관제 | header.frame_id, pose.pose, pose.covariance. 지도 기준 위치 | 센서 |
 | `/swat/map` | 토픽 | `nav_msgs/msg/OccupancyGrid` | 지도 발행기 → 관제 | header.frame_id, info.width/height/resolution/origin, data[] | Reliable 1, Transient local 기본 |
 | `VANGUARD_ROBOT2_TASK_TOPIC`, `VANGUARD_ROBOT8_TASK_TOPIC`에 지정한 이름 | 선택 토픽 | `std_msgs/msg/String` | 외부 작업 발행기 → 관제 | data에 작업 설명. 환경변수 설정 시 중복 상태 토픽 제외 | 센서 |
@@ -58,40 +58,39 @@ flowchart LR
 - 위치 경로는 `VANGUARD_ROBOT2_POSE_TOPIC`, `VANGUARD_ROBOT8_POSE_TOPIC`으로 바꾼다. `VANGUARD_MAP_TOPIC`의 기본값은 `/swat/map`이며 `VANGUARD_MAP_TRANSIENT_LOCAL=0`이면 VOLATILE이다. `site` 지도는 같은 프레임의 `x, y, yaw`를 사용한다. 개별 지도(`/map`)는 `map_x, map_y, map_yaw`를 사용한다.
 - 작업 상태는 마지막 수신 후 2초가 지나면 수신 중단으로 처리한다. 위치가 유효하면 지도 프레임과 일치하는 좌표를 사용한다.
 
-### 2.2 관제 명령 요청·응답 토픽
+### 2.2 구형 AMR 명령과 CCTV 종료 토픽
 
-각 행은 독립적인 ROS 2 토픽이다. 응답은 요청 경로 뒤에 `/response`를 붙인다. 아래 여덟 토픽의 QoS는 RELIABLE, 깊이 10, VOLATILE이다.
+관제는 기본적으로 2.3의 ROS 2 서비스를 호출한다. 아래 AMR 토픽은 이전 버전의 장비에 연결할 때만 `VANGUARD_AMR_INTERFACE=json`으로 선택한다. 현재 mission_manager에는 2.3의 서비스가 등록된다.
 
 | 이름 | 구분 | ROS 2 타입 | 발행 → 구독 | JSON 필드와 타입 |
 |---|---|---|---|---|
-| `/swat/start_patrol` | 요청 토픽 | `std_msgs/msg/String` | amr_pub 또는 AMR CLI → mission_manager | request_id: UUID 문자열 |
+| `/swat/start_patrol` | 요청 토픽 | `std_msgs/msg/String` | amr_pub 또는 구형 관제 → 이전 버전의 AMR 서버 | request_id: UUID 문자열 |
 | `/swat/start_patrol/response` | 응답 토픽 | `std_msgs/msg/String` | mission_manager → 요청자 | request_id: string, success: bool, message: string |
-| `/swat/stop` | 요청 토픽 | `std_msgs/msg/String` | amr_pub 또는 AMR CLI → mission_manager | request_id: UUID 문자열 |
+| `/swat/stop` | 요청 토픽 | `std_msgs/msg/String` | amr_pub 또는 구형 관제 → 이전 버전의 AMR 서버 | request_id: UUID 문자열 |
 | `/swat/stop/response` | 응답 토픽 | `std_msgs/msg/String` | mission_manager → 요청자 | request_id: string, success: bool, message: string |
-| `/swat/declare_emergency` | 요청 토픽 | `std_msgs/msg/String` | AMR 명령 클라이언트 → mission_manager | request_id: UUID 문자열, x 및 y: 유한한 수, frame_id: 선택 문자열 map |
-| `/swat/declare_emergency/response` | 응답 토픽 | `std_msgs/msg/String` | mission_manager → 요청자 | request_id: string, success: bool, message: string |
 | `/detecting/end_situation` | 요청 토픽 | `std_msgs/msg/String` | CctvClient → detecting | request_id: UUID 문자열, situation_id: 정수 |
 | `/detecting/end_situation/response` | 응답 토픽 | `std_msgs/msg/String` | detecting → CctvClient | request_id: string, situation_id: int, success: bool, message: string |
 
-**AMR 명령** · `amr_pub`은 한 번 발행하고 연결과 응답을 합쳐 기본 3초까지 기다린다. `--request-id`로 기존 UUID를 지정할 수 있다. AMR 서버는 명령별 최근 100개 ID의 응답을 메모리에 보관한다. 서버 재시작이나 캐시 만료 뒤에는 같은 ID로 다시 실행될 수 있다. 정지는 현재 임무를 끝내므로 다시 순찰하려면 임무 관리자를 재시작해야 한다.
+**AMR 명령** · 기본 방식에서 관제는 서비스 서버와 연결하고 응답을 받을 때까지 최대 3초 기다린다. UUID는 호출부가 별도로 관리한다. ROS 요청 필드는 서비스 명세와 같다.
 
-**좌표 출동** · `x`, `y`는 map 좌표계의 미터 단위 값이다. `frame_id` 생략 시 map을 사용한다. mission_manager는 두 로봇의 준비 상태를 확인하고 지도 좌표를 현장 좌표로 변환해 출동 요청을 처리한다. 성공 응답은 요청 수락을 의미하며 이후 진행 상태는 `/swat/mission_state`와 로봇별 상태에서 확인한다. 이 커밋의 FastAPI에는 AMR 명령 전송 API가 없다.
+**좌표 요청** · `x, y`는 지도 좌표계의 미터 단위 값이다. 요청과 응답은 [DeclareEmergency.srv](../src/amr/swat_interfaces/srv/DeclareEmergency.srv)를 따른다.
 
 **CCTV 종료** · `0 ≤ situation_id < 2^53`이다. 관제는 request_id와 situation_id가 모두 일치하는 응답을 수락한다. 기본 응답 제한은 3초다. CCTV는 최근 256건을 캐시하며 같은 ID에 다른 상황 번호를 보내면 충돌로 응답한다.
 
-### 2.3 같은 이름을 사용하는 서비스와 선택형 타입
+### 2.3 ROS 2 서비스와 선택형 타입
 
 | 이름 | 구분 | 타입 | 호출자 → 서버 | 요청 / 응답 |
 |---|---|---|---|---|
 | `/swat/start_patrol` | 서비스 | `std_srvs/srv/Trigger` | ROS 서비스 클라이언트 → mission_manager | 빈 요청 → bool success, string message |
+| `/swat/declare_emergency` | 서비스 | `swat_interfaces/srv/DeclareEmergency` | AMR 클라이언트 → mission_manager | float64 x, float64 y → bool success, string message |
 | `/swat/stop` | 서비스 | `std_srvs/srv/Trigger` | ROS 서비스 클라이언트 → mission_manager | 빈 요청 → bool success, string message |
 | `/cam/detect` | 토픽, typed 설정 | `detecting_interfaces/msg/ThreatTrackArray` | detecting → typed 구독자 | header, tracks[] |
-| `/detecting/start_situation` | 서비스, 두 모드 공통 | `vanguard_msgs/srv/StartSituation` | CctvClient → detecting | uint64 situation_id → bool success, string message, uint64 situation_id, geometry_msgs/PointStamped position |
+| `/detecting/start_situation` | 서비스, 두 모드 공통 | `vanguard_interface/srv/StartSituation` | CctvClient → detecting | uint64 situation_id → bool success, string message, vanguard_interface/Situation situation |
 | `/detecting/end_situation` | 서비스, typed 설정 | `detecting_interfaces/srv/EndSituation` | typed 클라이언트 → detecting | situation_id → success, message |
 
-AMR의 두 Trigger 서비스는 JSON 명령 토픽과 함께 등록된다. CCTV는 `interface=json`이 기본이며 `interface=typed`로 시작하면 탐지와 종료의 타입이 바뀐다. FastAPI는 JSON 모드와 연결된다. typed 모드에 필요한 `detecting_interfaces` 정의는 별도 설치가 필요하다.
+순찰 시작은 `enable_patrol=true`일 때만 등록된다. CCTV는 `interface=json`이 기본이며 `interface=typed`로 시작하면 탐지와 종료의 타입이 바뀐다. FastAPI는 JSON 모드와 연결된다. typed 모드에 필요한 `detecting_interfaces` 정의는 별도 설치가 필요하다.
 
-**상황 발생** · [StartSituation.srv](../src/vanguard_msgs/srv/StartSituation.srv)를 사용한다. 성공하면 주기 탐지를 멈추고 마지막으로 발행된 `position_valid=true`인 **최종 메시지**의 지도 좌표를 반환한다. `position.header.frame_id`는 `map`, `position.header.stamp`는 `tracks[0].last_seen`, `position.point`는 `tracks[0].position`과 같다. 최종 메시지의 좌표가 무효라면 오류를 반환하고 탐지를 계속한다. 동일 ID로 다시 호출하면 확정값은 유지된다. 압축 영상은 계속 발행한다.
+**상황 발생** · [StartSituation.srv](../src/vanguard_interface/srv/StartSituation.srv)로 요청하고 [Situation.msg](../src/vanguard_interface/msg/Situation.msg)에 상황 ID와 마지막 관측 좌표를 담아 응답한다. 성공하면 주기 탐지를 멈추고 마지막으로 발행된 `position_valid=true`인 **최종 메시지**의 지도 좌표를 반환한다. `situation.position.header.frame_id`는 `map`, `situation.position.header.stamp`는 `tracks[0].last_seen`, `situation.position.point`는 `tracks[0].position`과 같다. 최종 메시지의 좌표가 무효라면 오류를 반환하고 탐지를 계속한다. 동일 ID로 다시 호출하면 확정값은 유지된다. 압축 영상은 계속 발행한다.
 
 ### 2.4 CCTV 탐지 JSON
 
@@ -116,11 +115,11 @@ L은 RELIABLE, KEEP_LAST(1), TRANSIENT_LOCAL이다. 늦게 합류한 구독자�
 | 이름 | 구분 | ROS 2 타입 | 발행 → 구독 | 내용 |
 |---|---|---|---|---|
 | `/swat/map` | 토픽 | `nav_msgs/msg/OccupancyGrid` | map_compare, map_merger → tactical_search | 격자 지도. L |
-| `/swat/mission_state` | 토픽 | `std_msgs/msg/String` · JSON MissionState | mission_manager → map_compare, tactical_search, 관제 | 임무 상태, 5 Hz |
-| `/swat/new_objects` | 토픽 | `std_msgs/msg/String` · JSON MapObjects | map_compare → mission_manager | 기존 지도 대비 물체 목록, 1 Hz. 기존 지도 모드 |
+| `/swat/mission_state` | 토픽 | `swat_interfaces/msg/MissionState` | mission_manager → map_compare, tactical_search, 관제 | 임무 상태, 5 Hz |
+| `/swat/new_objects` | 토픽 | `swat_interfaces/msg/MapObjects` | map_compare → mission_manager | 기존 지도 대비 물체 목록, 1 Hz. 기존 지도 모드 |
 | `/swat/seen` | 토픽 | `nav_msgs/msg/OccupancyGrid` | map_compare, map_merger → tactical_search | 관찰한 영역. L, 약 1 Hz |
 | `/swat/site_markers` | 토픽 | `visualization_msgs/msg/MarkerArray` | show_site → RViz | 현장 표시용 마커. L |
-| `/{r}/detections` | 토픽 | `std_msgs/msg/String` · JSON Detection | 탐지 입력 또는 시뮬레이터 → mission_manager | 로봇별 탐지 한 건. map 좌표 |
+| `/{r}/detections` | 토픽 | `swat_interfaces/msg/Detection` | 탐지 입력 또는 시뮬레이터 → mission_manager | 로봇별 탐지 한 건. map 좌표 |
 | `/{r}/map` | 토픽 | `nav_msgs/msg/OccupancyGrid` | map_server 또는 SLAM → map_compare, map_merger | 격자 지도. L |
 | `/{r}/oakd/rgb/camera_info` | 토픽 | `sensor_msgs/msg/CameraInfo` | OAK-D → tactical_search | 카메라 내부 파라미터. 센서 QoS |
 | `/{r}/plan` | 토픽 | `nav_msgs/msg/Path` | tactical_search 및 Nav2 → tactical_search | 자기 경로와 상대 로봇 경로, 깊이 10 |
@@ -129,8 +128,8 @@ L은 RELIABLE, KEEP_LAST(1), TRANSIENT_LOCAL이다. 늦게 합류한 구독자�
 | `/{r}/seen` | 토픽 | `nav_msgs/msg/OccupancyGrid` | tactical_search → map_compare, map_merger | 관찰한 영역. L, 약 1 Hz |
 | `/{r}/site_transform` | 토픽 | `geometry_msgs/msg/TransformStamped` | map_compare, map_merger → mission_manager, scan_filter, tactical_search | 각 로봇의 map과 공통 site 사이의 좌표 변환. L |
 | `/{r}/speed_limit` | 토픽 | `nav2_msgs/msg/SpeedLimit` | tactical_search → Nav2 controller | 속도 제한, 깊이 1 |
-| `/{r}/tactical_status` | 토픽 | `std_msgs/msg/String` · JSON TacticalStatus | tactical_search → map_merger, mission_manager, scan_filter, tactical_search, 관제 | 로봇별 작업 상태, 5 Hz |
-| `/{r}/tactical_task` | 토픽 | `std_msgs/msg/String` · JSON TacticalTask | mission_manager → tactical_search | 로봇 한 대의 작업 지시. L |
+| `/{r}/tactical_status` | 토픽 | `swat_interfaces/msg/TacticalStatus` | tactical_search → map_merger, mission_manager, scan_filter, tactical_search, 관제 | 로봇별 작업 상태, 5 Hz |
+| `/{r}/tactical_task` | 토픽 | `swat_interfaces/msg/TacticalTask` | mission_manager → tactical_search | 로봇 한 대의 작업 지시. L |
 | `/{r}/tf` | 토픽 | `tf2_msgs/msg/TFMessage` | TF 발행 노드 → map_compare | 로봇별 동적 좌표 변환 |
 | `/{r}/tf_static` | 토픽 | `tf2_msgs/msg/TFMessage` | map_compare 및 로봇 TF → map_compare | 고정 좌표 변환. Transient local |
 | `/{r}/virtual_obstacles` | 토픽 | `sensor_msgs/msg/PointCloud2` | tactical_search → Nav2 costmap | 가상 장애물 점군, 깊이 1 |
@@ -138,25 +137,25 @@ L은 RELIABLE, KEEP_LAST(1), TRANSIENT_LOCAL이다. 늦게 합류한 구독자�
 | `/{r}/cmd_vel_nav` | 토픽 | `geometry_msgs/msg/TwistStamped` | Nav2 controller·behavior → 속도 처리부 | launch에서 cmd_vel을 재매핑한 중간 속도 명령. 외부 Nav2의 stamped 설정에 따름 |
 | `/swat/show_map` | 토픽 | `nav_msgs/msg/OccupancyGrid` | show_site_map → RViz | 도면 확인용 launch의 지도 |
 
-### 3.1 AMR JSON 필드 사전
+### 3.1 AMR 메시지 필드
 
-아래 표는 `swat_interfaces`의 메시지 정의에 기록된 전체 필드다. 중첩형도 별도 행에 표시했다. `int`는 정수, `number`는 실수 좌표와 비율을 포함한 JSON 숫자다.
+정확한 정수 폭, 정밀도와 상수는 [원본 명세](../src/amr/swat_interfaces/msg)를 기준으로 한다. 배열의 각 항목도 ROS 2 타입 그대로 사용한다.
 
 | 구조 | 필드와 타입 |
 |---|---|
-| `Stamp` | `sec: int`, `nanosec: int` |
-| `Header` | `stamp: Stamp`, `frame_id: string` |
-| `TacticalTask` | `header: Header`, `task_id: int`, `type: int`, `room: string`, `x: number`, `y: number`, `yaw: number`, `speed_percent: number` |
-| `TacticalStatus` | `header: Header`, `robot: string`, `task_id: int`, `state: int`, `ready: bool`, `x: number`, `y: number`, `yaw: number`, `goal_x: number`, `goal_y: number`, `goal_yaw: number`, `note: string`, `position_valid: bool`, `map_x: number`, `map_y: number`, `map_yaw: number` |
-| `Detection` | `header: Header`, `label: string`, `confidence: number`, `x: number`, `y: number` |
-| `MapObject` | `id: int`, `x: number`, `y: number`, `size: number` |
-| `MapObjects` | `header: Header`, `objects: MapObject[]` |
-| `Target` | `id: int`, `label: string`, `confirmed: bool`, `hits: int`, `confidence: number`, `x: number`, `y: number`, `map_x: number`, `map_y: number` |
-| `MissionState` | `header: Header`, `state: string`, `mode: int`, `room: string`, `robots: string[]`, `roles: string[]`, `rooms_done: string[]`, `targets: Target[]` |
+| `builtin_interfaces/msg/Time` | `sec: int32`, `nanosec: uint32` |
+| `std_msgs/msg/Header` | `stamp: builtin_interfaces/Time`, `frame_id: string` |
+| [`TacticalTask`](../src/amr/swat_interfaces/msg/TacticalTask.msg) | `header: std_msgs/Header, task_id: uint32, type: uint8, room: string, x: float64, y: float64, yaw: float64, speed_percent: float32` |
+| [`TacticalStatus`](../src/amr/swat_interfaces/msg/TacticalStatus.msg) | `header: std_msgs/Header, robot: string, task_id: uint32, state: uint8, ready: bool, x: float64, y: float64, yaw: float64, goal_x: float64, goal_y: float64, goal_yaw: float64, note: string` |
+| [`Detection`](../src/amr/swat_interfaces/msg/Detection.msg) | `header: std_msgs/Header, label: string, confidence: float32, x: float64, y: float64` |
+| [`MapObject`](../src/amr/swat_interfaces/msg/MapObject.msg) | `id: uint32, x: float64, y: float64, size: float32` |
+| [`MapObjects`](../src/amr/swat_interfaces/msg/MapObjects.msg) | `header: std_msgs/Header, objects: swat_interfaces/MapObject[]` |
+| [`Target`](../src/amr/swat_interfaces/msg/Target.msg) | `id: uint32, label: string, confirmed: bool, hits: uint32, confidence: float32, x: float64, y: float64, map_x: float64, map_y: float64` |
+| [`MissionState`](../src/amr/swat_interfaces/msg/MissionState.msg) | `header: std_msgs/Header, state: string, mode: uint8, room: string, robots: string[], roles: string[], rooms_done: string[], targets: Target[]` |
 
 - 로봇 작업 상태 `state`는 0 진행, 1 완료, 2 실패, 3 남은 작업 없음이다. 임무 상태 `state`는 문자열이다.
-- `TacticalStatus`의 `x, y, yaw`는 site 좌표다. `position_valid=true`일 때 지도 프레임에 맞춰 `site`의 현재 위치 또는 `map_x, map_y, map_yaw`를 선택한다. 관제는 작업 상태의 로봇 이름과 토픽을 대조하고 `MissionState`에서 `header, state, mode, robots`를 추출한다.
-- JSON 메시지는 `std_msgs/msg/String.data`에 UTF-8 JSON을 한 번 직렬화한다. `header.stamp.sec`, `header.stamp.nanosec`는 정수이며 nanosec의 범위는 0 이상 10억 미만이다.
+- `TacticalStatus`는 공통 `site` 좌표를 전달한다. 관제는 `/{r}/site_transform`을 역으로 적용해 지도 좌표와 `position_valid`를 계산한다. 이 값들은 관제의 내부 필드다.
+- AMR의 기본 타입은 `swat_interfaces/msg/...`다. ROS 헤더의 관찰 시각은 `stamp.sec`와 `stamp.nanosec`로 전달한다.
 
 ## 4. AMR 내부 서비스 및 액션
 
@@ -227,9 +226,11 @@ ros2 node list
 ros2 topic list -t
 ros2 service list -t
 ros2 action list -t
-ros2 topic info -v /swat/start_patrol
+ros2 topic info -v /swat/mission_state
 ros2 service type /swat/start_patrol
-ros2 topic info -v /swat/declare_emergency
+ros2 service type /swat/stop
+ros2 service type /swat/declare_emergency
+ros2 interface package swat_interfaces
 ros2 topic info -v /cam/detect
 ros2 topic info -v /detecting/end_situation
 ros2 action info /robot2/navigate_to_pose
@@ -251,8 +252,8 @@ ros2 action info /robot2/navigate_to_pose
 - [src/amr/swat_sim/swat_sim/two_robots.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/amr/swat_sim/swat_sim/two_robots.py)
 - [src/vanguard_interface/vanguard_interface/amr_sub.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/vanguard_interface/vanguard_interface/amr_sub.py)
 - [src/vanguard_interface/vanguard_interface/cam_sub.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/vanguard_interface/vanguard_interface/cam_sub.py)
-- [src/amr/swat_interfaces/swat_interfaces/ros.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/amr/swat_interfaces/swat_interfaces/ros.py)
-- [src/amr/swat_interfaces/swat_interfaces/msg.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/amr/swat_interfaces/swat_interfaces/msg.py)
+- [AMR 원본 메시지 및 서비스](../src/amr/swat_interfaces/README.md)
+- [ROS 2 명령 클라이언트](../src/amr/swat_interfaces/swat_interfaces/ros.py)
 - [src/vision/cctv/detecting/detecting/node.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/vision/cctv/detecting/detecting/node.py)
 - [src/vision/cctv/detecting/detecting/core.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/vision/cctv/detecting/detecting/core.py)
 - [src/app/backend/app/services/monitor.py](https://github.com/seng3340-oss/VANGUARD/blob/68be0869c1d4f4591cf52e65303d765e44ff2c15/src/app/backend/app/services/monitor.py)

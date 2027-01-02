@@ -7,7 +7,7 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 from swat_interfaces.msg import MissionState, TacticalStatus
-from swat_interfaces.ros import CommandClient, DECLARE_EMERGENCY, START_PATROL, json_subscription
+from swat_interfaces.ros import CommandClient, DECLARE_EMERGENCY, START_PATROL
 
 from .worlds import WORLDS
 
@@ -22,10 +22,10 @@ class Operator(Node):
         self.a, self.b = CommandClient(self, START_PATROL), CommandClient(self, DECLARE_EMERGENCY)
         self.t, self.started, self.declared, self.state, self.track = 0., None, False, None, []
         self.create_subscription(String, '/swat_sim/truth', self.on_truth, 10)
-        json_subscription(self, MissionState, '/swat/mission_state', self.on_state, 10)
+        self.create_subscription(MissionState, '/swat/mission_state', self.on_state, 10)
         self.est = {}                                    # 로봇이 스스로 생각하는 위치(채점용)
         for r in ('robot1', 'robot2'):
-            json_subscription(self, TacticalStatus, f'/{r}/tactical_status', lambda m, r=r: self.est.update({r: [round(m.x, 3), round(m.y, 3), round(m.yaw, 3)]}) if m.ready else None, 10)
+            self.create_subscription(TacticalStatus, f'/{r}/tactical_status', lambda m, r=r: self.est.update({r: [round(m.x, 3), round(m.y, 3), round(m.yaw, 3)]}) if m.ready else None, 10)
         self.create_timer(1., self.tick, clock=rclpy.clock.Clock(clock_type=rclpy.clock.ClockType.STEADY_TIME))
 
     def on_truth(self, m):
