@@ -62,6 +62,10 @@ class Session:
         self.lost_seconds, self.stale_seconds = lost_seconds, stale_seconds
         self.path = deque(maxlen=path_limit)
         self.active = None
+        # last_detection은 카메라 추론의 최신 결과가 아니라 실제 publish가 성공한
+        # 마지막 탐지의 좌표와 시각이다. reported는 운영자가 확정한 동안만 유지한다.
+        self.last_detection = None
+        self.reported = None
         self.last_seen = None
         self.last_mono = None
         self.position = (0., 0.)
@@ -105,6 +109,7 @@ class Session:
             ident = uuid.uuid4().int & ((1 << 53) - 1)
         self.used_ids.add(ident)
         self.selection_armed = False
+        self.last_detection = self.reported = None
         self.active = (ident, int(track_id))
         self.last_seen, self.last_mono = ns, now
         self.position, self.valid, self.lost = (0., 0.), False, False
@@ -152,10 +157,40 @@ class Session:
                                confidence=self.confidence, path=list(self.path)))
         return {"header": {"stamp": stamp(ns), "frame_id": "map"}, "tracks": tracks}
 
+    def published(self, payload: dict) -> None:
+        """발행에 성공한 후, 응답에 꼭 필요한 값만 따로 복사한다."""
+        # 경로 배열과 추론 결과는 다음 프레임에 갱신된다. 추적이 끊어진 메시지에도 이전
+        # 위치가 남을 수 있어 position_valid가 거짓이면 그 위치를 최신 좌표로 쓰지 않는다.
+        self.last_detection = None
+        if not payload["tracks"]:
+            return
+        track = payload["tracks"][0]
+        if track["position_valid"]:
+            self.last_detection = {
+                "situation_id": track["situation_id"],
+                "frame_id": payload["header"]["frame_id"],
+                "stamp": dict(track["last_seen"]),
+                "point": dict(track["position"]),
+            }
+
+    def report(self, situation_id: int) -> tuple[dict | None, str]:
+        """상황 ID가 일치할 때만 마지막 발행 좌표를 확정한다. 호출자는 노드 잠금을 잡는다."""
+        if self.active is None or situation_id != self.active[0]:
+            return None, "현재 활성 상황과 요청한 상황 ID가 다릅니다."
+        # 서비스가 성공한 뒤 네트워크에서 응답만 사라질 수 있다. 재요청도 처음 확정한
+        # 좌표와 관측 시각을 받는다. 재시도 때문에 발행이 다시 시작될 수 없다.
+        if self.reported is not None:
+            return self.reported, "이미 상황 발생을 확인했습니다."
+        if self.last_detection is None or self.last_detection["situation_id"] != situation_id:
+            return None, "마지막 탐지에 유효한 위치가 없습니다. 탐지 수신 후 다시 시도하세요."
+        self.reported = self.last_detection
+        return self.reported, "상황 발생을 확인했습니다."
+
     def end(self, situation_id):
         """일치하는 활성 상황만 종료하고 경로를 비운다."""
         if self.active is None or self.active[0] != situation_id:
             return False, "unknown or inactive situation"
+        self.last_detection = self.reported = None
         self.active, self.valid = None, False
         self.initial.reset()
         self.selection_reason = "WAIT_CLEAR"

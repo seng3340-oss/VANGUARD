@@ -1,4 +1,4 @@
-"""터틀봇과 AMR 상태 구독, CCTV 영상 구독과 상황 종료 요청을 제공한다."""
+"""터틀봇과 AMR 상태 구독, CCTV 영상 구독과 상황 발생·종료 요청을 제공한다."""
 
 from .amr_sub import ROBOT_TOPICS, RobotTopics, subscribe_robot
 from .amr_status import subscribe_amr_status

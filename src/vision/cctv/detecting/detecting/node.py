@@ -10,6 +10,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
+from vanguard_msgs.srv import StartSituation
 from .core import Session
 from .pose_association import DEFAULT_MAX_DISTANCE_PX
 from .asset_paths import asset_paths, default_pose_model
@@ -103,6 +104,8 @@ class Detecting(Node):
             self.end_response=self.create_publisher(String,"/detecting/end_situation/response",cmd_qos)
             self.end_req=self.create_subscription(String,"/detecting/end_situation",self.on_json_end,cmd_qos)
         # 추론과 독립적인 목표 발행 주기: 영상 10 Hz, 상황 5 Hz. 실제 속도는 입력 부하에 좌우된다.
+        # 탐지 토픽의 JSON/typed 설정과 관계없이 발생 요청은 같은 ROS 서비스로 받는다.
+        self.start_srv = self.create_service(StartSituation, "/detecting/start_situation", self.on_start)
         self.create_timer(.1,self.publish_image)
         self.create_timer(.2,self.publish_detection)
         self.worker=threading.Thread(target=self.work,daemon=True)
@@ -136,6 +139,10 @@ class Detecting(Node):
     def publish_detection(self):
         """현재 상황 스냅샷을 발행한다. 비활성 상태에서는 주기 발행하지 않는다."""
         with self.lock:
+            # 발행 여부를 확인한 뒤 publish까지 잠금을 유지한다. 서비스가 좌표를 확정한
+            # 직후 이미 대기하던 타이머가 새 탐지 한 건을 더 발행하지 못하게 한다.
+            if self.session.reported is not None:
+                return
             payload=self.session.snapshot(time.monotonic(),self.now_ns())
             if not payload["tracks"]:
                 return
@@ -148,6 +155,24 @@ class Detecting(Node):
         else:
             msg=String(data=json.dumps(payload,allow_nan=False))
         self.detect_pub.publish(msg)
+        # 마지막 좌표를 결정하는 기준은 영상 수신도 추론 완료도 아닌 발행 성공이다.
+        self.session.published(payload)
+
+    def on_start(self, request: StartSituation.Request, response: StartSituation.Response) -> StartSituation.Response:
+        """영상과 내부 추적은 유지하고 현재 상황의 탐지 토픽만 멈춘다."""
+        with self.lock:
+            # 발행 중지와 상황 종료는 분리한다. 종료를 호출하면 이전 경로가 사라지므로
+            # 활성 상황은 유지하고 확정한 좌표와 관측 시각만 보관한다.
+            result, response.message = self.session.report(request.situation_id)
+            response.situation_id = request.situation_id
+            response.success = result is not None
+            if result is not None:
+                # 관제에 전달하는 위치는 이미 지도 좌표로 변환돼 있다. 여기서 한 번 더
+                # 좌표 변환을 하거나 현재 시간을 덮어쓰면 마지막 발행 결과와 달라진다.
+                response.position.header.frame_id = result["frame_id"]
+                fill_stamp(response.position.header.stamp, result["stamp"])
+                fill_point(response.position.point, result["point"])
+        return response
 
     def on_end(self,request,response):
         """기존 typed 서비스의 종료 요청을 처리하고 성공 시 빈 tracks를 전달한다."""

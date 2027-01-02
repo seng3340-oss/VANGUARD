@@ -36,7 +36,19 @@ export type RobotState = {
   pose: Pose | null;
   motion: { speed: number; angularSpeed: number } | null;
 };
+// 서비스 응답과 WebSocket이 같은 계측 결과를 보낸다. 관측 시각은 ROS 정밀도를
+// 유지하기 위해 sec와 nanosec을 합치지 않고 그대로 받는다.
+export type SituationReport = {
+  situation_id: number;
+  position: {
+    frame_id: string;
+    stamp: { sec: number; nanosec: number };
+    x: number; y: number; z: number;
+  };
+};
+
 export type CctvDetection = {
+  reported?: SituationReport;
   receivedAt: number;
   trackCount: number;
   situationIds: number[];
