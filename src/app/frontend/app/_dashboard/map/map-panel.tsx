@@ -3,7 +3,7 @@ import type { ChannelId, PsimState } from "../psim-state";
 import { Badge, Icon, Panel } from "../ui";
 import { DevicePreview, type Preview } from "./device-preview";
 import { DeviceTree } from "./device-tree";
-import SiteMap from "./site-map";
+import SiteMap, { SiteFloorPlan } from "./site-map";
 
 export type MapPanelHandle = {
   showDevice: (id: ChannelId, scrollToMap?: boolean) => void;
@@ -27,6 +27,8 @@ const legend = [
 export function MapPanel({ ref, state, visible, selectedChannel, onSelect }: MapPanelProps) {
   const [treeOpen, setTreeOpen] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [showRosMap, setShowRosMap] = useState(false);
+  const viewingRosMap = showRosMap && !!state.map;
   const [grid, setGrid] = useState(true);
   const [zoom, setZoom] = useState(1);
   const viewport = useRef<HTMLDivElement>(null);
@@ -104,6 +106,8 @@ export function MapPanel({ ref, state, visible, selectedChannel, onSelect }: Map
           {state.map && <Badge tone="info" className="font-mono">{state.map.frame} · {(state.map.resolution * 100).toFixed(1)} cm/cell</Badge>}
         </div>
         <div role="group" aria-label="지도 도구" className="flex items-center gap-1">
+          <button type="button" className={mapButton} aria-pressed={viewingRosMap} disabled={!state.map}
+            onClick={() => { closePreview(); setShowRosMap(!viewingRosMap); }}>ROS 지도</button>
           <button type="button" className={mapButton} aria-pressed={grid} onClick={() => setGrid(!grid)}>격자</button>
           <div className="ml-[3px] flex divide-x divide-slate-300 rounded-xs border border-slate-400 bg-white font-mono text-[11px] [&>button]:px-[7px] [&>button]:py-0.5 [&>button:hover]:bg-slate-200">
             <button type="button" aria-label="지도 확대" onClick={() => updateZoom(.2)}>+</button>
@@ -114,8 +118,8 @@ export function MapPanel({ ref, state, visible, selectedChannel, onSelect }: Map
       </div>
 
       <div ref={viewport} className={`relative min-h-0 flex-1 overflow-hidden bg-blueprint ${grid ? "blueprint-grid" : ""}`}>
-        <SiteMap state={state} selectedChannel={selectedChannel} zoom={zoom} grid={grid}
-          onOpen={openPreview} onLeave={deferClose} />
+        {viewingRosMap ? <SiteMap state={state} selectedChannel={selectedChannel} zoom={zoom} grid={grid}
+          onOpen={openPreview} onLeave={deferClose} /> : <SiteFloorPlan zoom={zoom} grid={grid} />}
         {treeOpen && <DeviceTree state={state} onSelect={showDevice} onClose={() => setTreeOpen(false)} />}
       </div>
 
@@ -125,7 +129,7 @@ export function MapPanel({ ref, state, visible, selectedChannel, onSelect }: Map
             <span key={label} className="flex items-center gap-1"><i className={`size-[9px] ${color}`} />{label}</span>
           ))}
         </div>
-        <span>{state.map ? "지도와 같은 좌표계의 최신 AMR 위치 표시" : "예시 평면도 · 실시간 지도 수신 대기"}</span>
+        <span>{viewingRosMap ? "지도와 같은 좌표계의 최신 AMR 위치 표시" : state.map ? "현장 평면도 · ROS 지도 수신됨" : "현장 평면도 · ROS 지도 수신 대기"}</span>
       </div>
 
       {visible && preview?.marker.isConnected && <DevicePreview preview={preview} state={state} onClose={closePreview}

@@ -9,10 +9,10 @@ const cameraMounts = [
   { label: "CCTV 2", x: 315, y: 376.5, labelX: 0, rotation: 0 },
 ] as const;
 
-function ExampleFloorPlan({ zoom, grid }: { zoom: number; grid: boolean }) {
+export function SiteFloorPlan({ zoom, grid }: { zoom: number; grid: boolean }) {
   return (
     <svg className="absolute inset-0 size-full motion-safe:transition-transform motion-safe:duration-150" viewBox="-25 -24 620 460" role="group"
-      aria-label="예시 평면도, 방 1과 방 2 및 복도" style={{ transform: `scale(${zoom})` }}>
+      aria-label="현장 평면도, 방 1과 방 2 및 복도" style={{ transform: `scale(${zoom})` }}>
       <defs>
         <pattern id="survey-minor" patternUnits="userSpaceOnUse" width="10" height="10">
           <path d="M0 10V0H10" fill="none" stroke="#66a5b8" strokeOpacity=".22" strokeWidth=".65" />
@@ -60,7 +60,6 @@ function ExampleFloorPlan({ zoom, grid }: { zoom: number; grid: boolean }) {
         </g>
         <g fill="#c1d7df" fontSize="9">
           <text x="8" y="404">SWAT_map · 114 × 78 cells · 0.05 m/cell</text>
-          <text x="8" y="419">예시 평면도 · 실시간 지도 수신 대기</text>
         </g>
         <path d="M445 406v-5h50v5h50v-5" fill="none" stroke="#dceaf0" strokeWidth="1.5" />
         <g fill="#dceaf0" className="font-mono" fontSize="8">
@@ -88,7 +87,7 @@ export default function SiteMap({ state, selectedChannel, zoom, grid, onOpen, on
 }) {
   const map = state.map;
   if (!map) {
-    return <ExampleFloorPlan zoom={zoom} grid={grid} />;
+    return <SiteFloorPlan zoom={zoom} grid={grid} />;
   }
 
   const { width, height, image, originX, originY, originYaw, resolution, frame } = map;
