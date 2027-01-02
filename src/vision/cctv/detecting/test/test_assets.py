@@ -8,7 +8,7 @@ from unittest.mock import patch
 from PIL import Image
 import yaml
 
-from detecting.asset_paths import asset_paths
+from detecting.asset_paths import asset_paths, default_pose_model
 from detecting.map_core import sha
 
 
@@ -28,6 +28,7 @@ class AssetTests(unittest.TestCase):
             for path in src.values():
                 path.parent.mkdir(parents=True, exist_ok=True)
             src["person_model"].write_bytes(b"synthetic person")
+            src["pose_model"].write_bytes(b"synthetic pose")
             src["handgun_model"].write_bytes(b"synthetic object")
             pgm = src["map_yaml"].parent / "raster" / "map.pgm"
             pgm.parent.mkdir()
@@ -49,8 +50,15 @@ class AssetTests(unittest.TestCase):
                 paths = asset_paths(target)
                 self.assertEqual(paths["calibration"].read_bytes(), src["calibration"].read_bytes())
                 self.assertEqual(paths["map_yaml"].read_bytes(), src["map_yaml"].read_bytes())
-                self.assertEqual(len(prepare_assets.manifest(target)), 6)
+                self.assertEqual(len(prepare_assets.manifest(target)), 7)
+                self.assertEqual(paths["pose_model"].read_bytes(), src["pose_model"].read_bytes())
+                with patch("detecting.asset_paths.asset_root", return_value=target):
+                    self.assertEqual(default_pose_model(), paths["pose_model"])
                 prepare_assets.check(paths)
+                paths["pose_model"].write_bytes(b"changed")
+                with self.assertRaises(ValueError):
+                    prepare_assets.check(paths)
+                paths["pose_model"].write_bytes(src["pose_model"].read_bytes())
                 paths["person_model"].write_bytes(b"changed")
                 with self.assertRaises(ValueError):
                     prepare_assets.check(paths)

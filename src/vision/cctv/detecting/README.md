@@ -5,16 +5,17 @@
 ## 범위와 설계
 - ament_python / rclpy, 단일 cam1. 원본 영상 640x480, 모델 추론 imgsz=640.
 - Map Lab V4의 Floor/MetricEstimator를 재사용. H V3 행렬을 변경하지 않고 카메라 시야 내 SLAM 자유 셀 전체를 대상으로 사용한다. 보정점 다각형은 행렬의 투영 분기 검증에만 사용한다. ROI 파일 선택 가능. 독립 실측 검증은 아직 없으며 예측 및 무효 좌표는 ROS 유효 좌표로 발행하지 않는다.
-- 두 YOLO11s 추론, BoT-SORT T3의 변경값(high=.35, new=.45) 적용. 기타 값은 설치된 Ultralytics 기본 설정; person_conf=.1, person_iou=.7, object_conf=.35는 초기값이므로 기존 현장 프로파일과 비교 후 확정. 최초 물체 검출 프레임에서 가장 높은 검출 신뢰도의 물체 중심과 각 사람 Bounding Box 사이 최단 거리를 계산해 최소 거리의 Tracking ID를 한 번 지정한다. 최단 거리가 같으면 중심점 거리, ID 순으로 결정한다. 최초 프레임에 유효한 ID가 없으면 해당 검출 구간에서는 지정하지 않는다. 활성 상황 중에는 물체가 사라지거나 재검출되더라도 ID를 교체하지 않고 LOST 후 복귀하지 않는다. 종료 후 물체 미검출 프레임을 한 번 관측해야 새 검출 구간을 시작한다. confidence=0은 사람-물체 신뢰도가 미정임을 뜻한다(검출 점수와 구분).
+- YOLO26s-Pose 사람 모델과 기존 YOLO11s 물체 검출 모델을 사용하며, BoT-SORT T3의 변경값(high=.35, new=.45) 적용. 기타 값은 설치된 Ultralytics 기본 설정; person_conf=.1, person_iou=.7, object_conf=.35는 초기값이므로 기존 현장 프로파일과 비교 후 확정. 최초 물체 검출 프레임에서 가장 높은 검출 신뢰도의 물체 중심과 각 사람 Bounding Box 사이 최단 거리를 계산해 최소 거리의 Tracking ID를 한 번 지정한다. 최단 거리가 같으면 중심점 거리, ID 순으로 결정한다. 최초 프레임에 유효한 ID가 없으면 해당 검출 구간에서는 지정하지 않는다. 활성 상황 중에는 물체가 사라지거나 재검출되더라도 ID를 교체하지 않고 LOST 후 복귀하지 않는다. 종료 후 물체 미검출 프레임을 한 번 관측해야 새 검출 구간을 시작한다. confidence=0은 사람-물체 신뢰도가 미정임을 뜻한다(검출 점수와 구분).
 - 영상 발행 10Hz, 검출 5Hz 목표. 하나의 캡처/추론 작업자와 별도 ROS 타이머. 실제 GPU 부하에 따라 영상도 10Hz 미만일 수 있음. 각 프레임 수신 시각 저장, 최신 프레임만 발행. 종료 후 영상 유지. 관측 부재 즉시 position_valid=false, 1초 후 LOST, 기존 좌표 유지. 경로 300개 유효 관측 제한. GUI 경로는 무효 프레임에서 선을 끊는다.
 - 실시간 UDP/DDS 연결 및 물리 위치 정확도는 검증 전. 실제 영상 입력은 연결된 웹캠 전용이며 파일 재생 입력은 제거했다.
-- 패키지의 `assets/`에는 팀이 공유를 승인한 원본 모델 2개, 보정 YAML과 기준 이미지, 지도 YAML과 PGM만 포함한다. 모델은 Git LFS를 사용한다. 개인 촬영 영상, 학습 데이터, 가상환경과 기타 자료는 포함하지 않는다.
+- 패키지의 `assets/`에는 기존 원본 모델 2개와 YOLO26s-Pose 가중치(팀 배포 및 라이선스 확인 필요), 보정 YAML과 기준 이미지, 지도 YAML과 PGM만 포함한다. 모델은 Git LFS를 사용한다. 개인 촬영 영상, 학습 데이터, 가상환경과 기타 자료는 포함하지 않는다.
 
 ## 자산 구성 및 검증
 ```text
 assets/
 ├── models/crowdhuman_v2_e50/weights/best.pt
 ├── models/handgun_v1_yolo11s_e50/weights/best.pt
+├── models/yolo26s_pose/weights/yolo26s-pose.pt
 ├── calibration/cam1/homography_v3_candidate.yaml
 │   └── YAML이 참조하는 기준 이미지 (원래 상대경로 유지)
 ├── maps/SWAT_map/SWAT_map.yaml
@@ -27,6 +28,10 @@ python src/vision/cctv/detecting/tools/prepare_assets.py --source "$HOME/ROKEY_W
 python src/vision/cctv/detecting/tools/prepare_assets.py --check
 ```
 복사 시 모델, 지도 및 기준 이미지의 기존 SHA-256을 검사하며 YAML은 수정하지 않는다.
+기본 Pose 모델 경로는 패키지의 `assets/models/yolo26s_pose/weights/yolo26s-pose.pt`이며,
+기존 CrowdHuman 가중치는 호환성을 위해 유지한다. 개인 홈 디렉터리의 ROKEY_Webcam에 의존하지 않는다.
+기존 체크아웃에서는 Git LFS로 가중치를 내려받은 뒤 `--check`를 실행한다.
+기존 자산이 다른 상태에서는 `--source`로 덮어쓰지 않는다.
 패키지 설치 시에도 상대 디렉터리를 유지한다. 실제 카메라 설치 위치와 보정 당시 기하가 일치해야 한다.
 
 ## 인터페이스

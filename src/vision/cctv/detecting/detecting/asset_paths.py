@@ -3,6 +3,7 @@ from pathlib import Path
 
 ASSET_FILES = {
     "person_model": "models/crowdhuman_v2_e50/weights/best.pt",
+    "pose_model": "models/yolo26s_pose/weights/yolo26s-pose.pt",
     "handgun_model": "models/handgun_v1_yolo11s_e50/weights/best.pt",
     "calibration": "calibration/cam1/homography_v3_candidate.yaml",
     "map_yaml": "maps/SWAT_map/SWAT_map.yaml",
@@ -26,4 +27,4 @@ def asset_paths(root=None):
 
 
 def default_pose_model():
-    return Path.home() / "ROKEY_Webcam/models/pretrained/yolo26s-pose.pt"
+    return asset_paths()["pose_model"]
