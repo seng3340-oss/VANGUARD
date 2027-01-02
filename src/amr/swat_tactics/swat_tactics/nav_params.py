@@ -74,8 +74,11 @@ def build_nav2(controller='rpp', inflation=.40):
     if controller == 'rpp':
         c['FollowPath'] = dict(RPP)
         # 짧은 후진 전용. 제자리 회전과 후진 허용은 함께 켤 수 없어 따로 둔다. 카메라에 안 보이는 쪽으로 가므로 0.16 m/s 로 천천히
-        c['controller_plugins'] = ['FollowPath', 'Back']
+        c['controller_plugins'] = ['FollowPath', 'Back', 'Out']
         c['Back'] = dict(RPP, desired_linear_vel=.16, allow_reversing=True, use_rotate_to_heading=False)
+        # 모서리에 바짝 붙어 막혔을 때 벽에서 떨어지는 30 cm 전용. 이 제어기의 부딪힘 검사는 붙어 있는 동안 늘 "부딪힌다"고 해서 끈다.
+        # 라이다로 바로 앞을 보고 세우는 collision_monitor 는 그대로 켜져 있다. 0.12 m/s 로 천천히
+        c['Out'] = dict(RPP, desired_linear_vel=.12, regulated_linear_scaling_min_speed=.08, use_collision_detection=False)
     # 기본값(True)은 명령 하나마다 '지금 이 순간'의 오도메트리 위치가 올 때까지 최대 0.2초 기다리고, 못 받으면 로봇을 세운다. 무선에서는 위치가 늘 조금 늦어 멈칫거렸다(실물 작은 방 39번).
     # False 면 마지막 라이다를 그대로 쓴다. 0.26 m/s 에서 라이다가 0.15초 묵어도 차이는 4 cm. 라이다가 1초 넘게 안 오면 서는 것은 그대로다
     p['collision_monitor']['ros__parameters']['base_shift_correction'] = False

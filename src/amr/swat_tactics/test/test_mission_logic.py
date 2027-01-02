@@ -1,4 +1,5 @@
 """임무 상태 머신의 분기 B01~B15. 시험 이름의 번호가 설계도, 코드 주석, 로그의 번호와 같다."""
+import math
 import re
 
 import pytest
@@ -226,6 +227,33 @@ def test_B10_다른_방향에서_보면_확정(crew):
     assert crew.has('두 방향에서 확인') and crew.m.mode != Mode.VERIFY
 
 
+def test_B10_이미_다른_쪽에_서_있으면_그_자리에서_본다(crew):
+    go(crew, 'SWEEP')
+    crew.spot('robot1', 'bomb', 9., 8.)
+    crew.mode('VERIFY')
+    m, t = crew.m, crew.m.target
+    seen = t.directions[0]
+    for side in (70, -70, 20, -20):
+        p = Pose(t.x + math.cos(seen + math.radians(side)), t.y + math.sin(seen + math.radians(side)), 0.)
+        m.on_status(m.lead, Status(m.task[m.lead].id, State.RUNNING, p, (p.x, p.y), crew.now))
+        m._after_room()
+        look = math.degrees(wrap(m.task[m.lead].yaw - seen))
+        assert look == pytest.approx(side if abs(side) > 60 else math.copysign(90, side), abs=1.)
+
+
+def test_B10_벽_쪽으로는_먼저_돌지_않는다(crew):
+    go(crew, 'SWEEP')
+    x0, y0, x1, y1 = crew.m.room.bounds
+    crew.spot('robot1', 'bomb', x0 + .3, (y0 + y1) / 2)                         # 왼쪽 벽 옆
+    crew.mode('VERIFY')
+    m, t = crew.m, crew.m.target
+    t.directions = [math.radians(-80)]                                             # 아래에서 봤다. 벽 쪽(190도)이 아니라 방 안쪽(10도)부터
+    p = Pose(t.x + .1, t.y - .7, 0.)
+    m.on_status(m.lead, Status(m.task[m.lead].id, State.RUNNING, p, (p.x, p.y), crew.now))
+    m._after_room()
+    assert math.degrees(wrap(m.task[m.lead].yaw)) == pytest.approx(10., abs=1.)
+
+
 def test_B10_볼_자리가_없으면_미확정으로_보고(crew):
     crew.answer['robot1', TaskType.OBSERVE] = crew.answer['robot2', TaskType.OBSERVE] = State.FAILED
     go(crew, 'SWEEP')
@@ -417,6 +445,86 @@ def test_B02_작은_방은_문턱에서_차례로_보고_들어가며_짝은_자
         crew.step()
     assert seen == [(p.x, p.y, p.yaw) for p in room.entry]
     assert stood == {(TaskType.GUARD, room.guard.x, room.guard.y)}
+
+
+def test_B02_앞_로봇이_안쪽으로_가는_대로_짝이_뒤따라_들어와_엄호한다(site):
+    from conftest import Crew
+    from swat_tactics.core.entry import offset
+    for r in (r for r in site.rooms.values() if r.kind == 'small'):
+        r.cover = (Pose(*offset(r.door, .2, 0.), r.door.yaw), Pose(*offset(r.door, .9, 0.), r.door.yaw))
+    crew = Crew(site)
+    go(crew, 'SMALL_ENTRY')
+    m = crew.m
+    (a, b), lead = m.room.cover, m.lead
+    at = lambda: (m.task[m.follow].x, m.task[m.follow].y)
+    crew.answer[lead, TaskType.SWEEP_STEP] = State.RUNNING
+    crew.run(lambda: m.task[lead].type == TaskType.SWEEP_STEP, 100)
+    crew.pose[lead] = a
+    crew.step()
+    assert at() not in ((a.x, a.y), (b.x, b.y))                                 # 앞 로봇이 아직 통로에 있으면 밖에서 지킨다
+    crew.pose[lead] = b
+    crew.step(), crew.step(), crew.step()
+    assert at() == (a.x, a.y)                                                   # 입구가 비면 입구까지
+    crew.pose[lead] = Pose(*offset(m.room.door, 2., 0.), 0.)
+    crew.step(), crew.step(), crew.step()
+    assert m.mode == Mode.SMALL_ENTRY and m.task[m.follow].type == TaskType.GUARD and at() == (a.x, a.y)      # 사람이 없으면 입구에 남는다
+
+
+def test_B02_폭탄이면_입구까지만_사람이면_안쪽까지(site):
+    """01-02 형님 규칙: 폭탄이면 짝은 1차문까지 와서 봐 주고, 인질이나 테러범이면 앞 로봇이 들어간 곳까지 들어간다."""
+    from conftest import Crew
+    from swat_tactics.core.entry import offset
+    for r in (r for r in site.rooms.values() if r.kind == 'small'):
+        r.cover = (Pose(*offset(r.door, .2, 0.), r.door.yaw), Pose(*offset(r.door, .9, 0.), r.door.yaw))
+    crew = Crew(site)
+    go(crew, 'SMALL_ENTRY')
+    m = crew.m
+    (a, b), lead = m.room.cover, m.lead
+    at = lambda: (m.task[m.follow].x, m.task[m.follow].y)
+    crew.answer[lead, TaskType.SWEEP_STEP] = crew.answer[lead, TaskType.CROSS] = crew.answer[lead, TaskType.GOTO] = State.RUNNING
+    crew.step()
+    crew.pose[lead] = Pose(*offset(m.room.door, 2., 0.), 0.)
+    crew.spot(lead, 'bomb', 13.2, 9.3)
+    for _ in range(10):
+        crew.step()
+    assert m.mode == Mode.SMALL_ENTRY and at() == (a.x, a.y)
+    crew.spot(lead, 'hostage', 13.2, 8.7)
+    for _ in range(5):
+        crew.step()
+    assert m.mode == Mode.JOIN and (at() == (b.x, b.y) or m.task[m.follow].type == TaskType.SWEEP_STEP)
+
+
+def test_B09_짝이_뒤따라_들어와_있으면_오래_안_기다린다(site):
+    """가상 v15: 앞 로봇이 좁은 목에서 사람을 지켜보느라 짝이 문밖에서 15초를 다 기다린 뒤에야 들어왔다."""
+    from conftest import Crew
+    from swat_tactics.core.entry import offset
+    for r in (r for r in site.rooms.values() if r.kind == 'small'):
+        r.cover = (Pose(*offset(r.door, .2, 0.), r.door.yaw),)
+    crew = Crew(site)
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    m = crew.m
+    m.looks = []
+    crew.answer[m.lead, TaskType.OBSERVE] = State.DONE
+    crew.spot(m.lead, 'terrorist', 13.2, 9.3)
+    crew.mode('JOIN')
+    crew.pose[m.lead] = Pose(*offset(m.room.door, 1., 0.), 0.)
+    start = m.now
+    crew.mode('SWEEP')
+    assert crew.has('들어와 등 뒤와 안쪽을 봐 줌') and m.now - start < 13.
+
+
+def test_B13_한_대가_잠깐_위치를_못_읽어도_짝은_계속한다(crew):
+    """실물 v14: 복도에서 한 대가 잠깐 준비 안 됨이 될 때마다 두 대가 함께 서서 32초 걸리던 복도가 67초 걸렸다."""
+    go(crew, 'SWEEP')
+    m = crew.m
+    r = m.robots[0]
+    ok = m.status[r]
+    m.on_status(r, Status(ok.task_id, ok.state, Pose(0., 0., 0.), (0., 0.), m.now, False))
+    assert not m._status_lost() and m._pose(r).distance(ok.pose) < .01            # 마지막 위치를 그대로 쓴다
+    m.now += 3.5
+    m.on_status(r, Status(ok.task_id, ok.state, Pose(0., 0., 0.), (0., 0.), m.now, False))
+    assert m._status_lost()
 
 
 def test_마지막_목격_위치가_방_안이면_수색에_함께_보낸다(crew):

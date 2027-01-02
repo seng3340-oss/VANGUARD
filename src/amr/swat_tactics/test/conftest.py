@@ -74,7 +74,7 @@ class Crew:
         forced = self.answer.get((r, t.type))
         if forced is not None:
             return forced
-        if t.type in (TaskType.GOTO, TaskType.CROSS):
+        if t.type in (TaskType.GOTO, TaskType.CROSS, TaskType.GUARD):
             self.pose[r] = Pose(t.x, t.y, t.yaw)
         if t.type == TaskType.OBSERVE:
             self.pose[r] = Pose(t.x + 1.4 * math.cos(t.yaw), t.y + 1.4 * math.sin(t.yaw), 0.)

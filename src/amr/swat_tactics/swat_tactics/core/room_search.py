@@ -22,11 +22,13 @@ ANGLES = np.linspace(-math.pi, math.pi, RAYS, endpoint=False)
 CAMERA_RANGE = 3.0          # 카메라가 대상을 알아보는 가장 먼 거리 m. '확인했다'고 치는 거리는 tuning.look_range
 WALL_ROOM, NEAR_WALL = .10, .4      # 최소 여유보다 10 cm 더 떨어진 자리부터 제값, 바짝 붙으면 0.4배. 모서리에 붙은 자리는 드나들 때 Nav2 가 "부딪힌다"며 몇 초씩 섰다
 BACK_BONUS = 0.4            # 짝과 반대쪽을 보는 자리에 주는 가산점(최대 40%). 서로 등을 지게 한다
-SLICE_NEAR, SLICE_MIN, SLICE_SURE, SLICE_NEXT = 0.8, 0.04, 0.06, 5     # 각 쪼개기: 길 옆 0.8 m 안에 0.06 m2(앞에 더 넓은 미확인이 없으면 0.04) 넘는 미확인 바닥이 열리고, 다섯 걸음(50 cm) 안에 화면에 안 들어오면 먼저 본다
+SLICE_NEAR, SLICE_MIN, SLICE_SURE, SLICE_NEXT = 0.8, 0.04, 0.12, 5     # 각 쪼개기: 길 옆 0.8 m 안에 0.12 m2(앞에 더 넓은 미확인이 없으면 0.04) 넘는 미확인 바닥이 열리고, 다섯 걸음(50 cm) 안에 화면에 안 들어오면 먼저 본다
+PIE_NEAR, PIE_NEXT, PIE_MIN = 1.1, 2, 0.10       # 기둥이나 칸막이 모서리 너머에 누가 있다고 보고: 1.1 m 안에 0.1 m2 넘게 열리는데 20 cm 안에 화면에 안 들어오면, 지나가기 전에 서서 본다
+SLICE_STEP = 0.35           # 각 쪼개기: 지금 자리에서 이보다 가까운 곳에는 또 서지 않는다 m. 10~20 cm 씩 옮겨 서면 한 번에 5~7초가 들고 새로 보이는 것은 적다. 선 자리의 틈은 훑고 떠난다
 SLICE_FOV = 0.7             # 가는 동안 저절로 보일 것으로 칠 화면 폭 rad. 실제 길은 계획과 조금 달라 화면 끝(66도)까지 믿으면 옆 구석을 지나친다
 NEAR_FIRST, NEAR_SCALE = 2., 0.8    # 가까운 사각부터: 걸어서 가까운 미확인 바닥을 최대 3배로 치고, 0.8 m 마다 그 몫을 1/e 로 줄인다
 SLICE_SIDE = math.radians(115)      # 각 쪼개기는 옆으로 열리는 쪽만. 이보다 크게 돌아봐야 하면 이미 지나친 곳이라, 앞을 등지지 않고 나중에 본다
-PARTNER_SIDE = 0.35         # 나보다 짝에게 가까운 자리의 점수에 곱한다
+PARTNER_SIDE = 0.10         # 나보다 짝에게 가까운 자리의 점수에 곱한다. 0.35 로는 좁은 복도에서 둘이 서로의 쪽으로 건너가다 막혀 57초 걸린 적이 있다
 EDGE = 0.06                 # 벽 끝을 이만큼 두껍게 보고, 그래도 보이는 바닥만 확인한 것으로 친다 m. 모서리에 스치듯 걸린 바닥은 위치가 몇 cm 만 틀려도 실제로는 가려져 있다
 TARGET_SIZE = 0.35          # 대상 둘레 이만큼 안의 새 물체 칸은 대상 자신으로 본다 m
 UNKNOWN_WEIGHT = 0.7        # 지도에도 아직 없는 칸은 벽일 수도 있어 조금 낮게 센다
@@ -34,11 +36,14 @@ SAME_SPOT, SAME_YAW = 0.20, math.radians(25)    # 이미 본 자세와 이만큼
 SPEED, TURN_RATE = 0.26, 1.0
 BACK_SPEED, BACK_FAR, BACK_OFF = 0.16, 0.8, math.radians(40)     # 후진: 속도 m/s, 이 거리까지만 m, 뒤쪽에서 이 각도 안일 때만
 BACK_SAVE, BACK_GAP, BACK_THING = 1.2, 0.30, 0.50                # 도는 각이 이만큼(rad) 줄 때만, 벽에서 가운데까지 m, 대상이나 짝에서 가운데까지 m
+OUT_FAR, OUT_GAIN, OUT_GAP = 0.30, 0.05, 0.40     # 벽에 붙어 막혔을 때 빠져나오기: 한 번에 가는 거리 m, 벽에서 이만큼은 더 떨어져야 간다 m, 이보다 멀어지는 것은 이득으로 치지 않는다 m
 LAST_SEEN, LAST_NEAR = 1.0, 0.8     # 마지막 목격 위치의 바닥은 두 배로 친다. 0.8 m 멀어질 때마다 가산점이 1/e 로 준다
 TURN_COST = 4.0             # 크게 돌아야 하는 자리일수록 점수를 깎는다. 도는 각의 합이 이만큼(rad)이면 1/e. 미확인 쪽에 등을 돌리지 않고 조금씩 각을 쪼개며 나아가게 한다
 TURN_BIG = math.radians(140)        # 이보다 크게 돌 때는 양쪽 가운데 미확인 바닥이 더 많이 지나가는 쪽으로 돈다
 TURN_GAIN = 0.15            # 먼 쪽으로 돌려면 미확인 바닥이 이만큼은 더 지나가야 한다 m2
 TURN_FULL = math.radians(240)       # 한자리에서 같은 쪽으로 이만큼 넘게 이어 돌게 되면 반대로 돈다
+CLEAR_MIN, CLEAR_LEFT = 0.03, 0.01      # 한 번에 훑기: 선 자리에서 보이는 미확인 바닥이 0.03 m2 넘게 남았으면 이어서 돌아 다 본다. 끝에 걸린 0.01 m2 는 더 돌지 않는다
+ROUND = 0.4                 # 볼 자리를 고를 때, 첫 화면 밖이지만 그 자리에서 돌면 보이는 바닥을 이 비율로 쳐준다
 IDLE_MIN = 0.04             # 서 있을 때 화면에 이만큼은 확인 안 된 바닥이 있어야 한다 m2
 IDLE_STAY = 0.35            # 지금 화면에 가장 좋은 방향의 이 비율만큼 있으면 굳이 돌지 않는다
 
@@ -98,8 +103,8 @@ class RoomSearch:
         """카메라 한 화면에서 확실히 보이는 바닥. 벽 끝에 스치듯 걸린 곳은 뺀다."""
         return self.visible(pose, fov or self.hfov, reach=reach or self.tuning.look_range, block=self.edge)
 
-    def _gain(self, x, y, weight, reach=None, step=.08, only=None):
-        """자리마다 카메라 한 화면에 담기는 못 본 넓이의 최댓값과 그때의 방향."""
+    def _gain(self, x, y, weight, reach=None, step=.08, only=None, around=False):
+        """자리마다 카메라 한 화면에 담기는 못 본 넓이의 최댓값과 그때의 방향. around 면 그 화면 밖이지만 제자리에서 돌면 보이는 넓이도."""
         d = np.arange(.1, reach or self.tuning.look_range * .92, step)
         r, c, ok = self.spec.cells(x[:, None, None] + np.cos(ANGLES)[:, None] * d, y[:, None, None] + np.sin(ANGLES)[:, None] * d)
         clear = ~np.logical_or.accumulate(self.edge[r, c] | ~ok, axis=2)
@@ -111,7 +116,8 @@ class RoomSearch:
         if only is not None:                            # 방향 only[0] 에서 only[1] 안쪽만 고른다
             window = np.where(abs(wrap(ANGLES - only[0])) <= only[1], window, 0.)
         best = window.argmax(1)
-        return window[np.arange(len(ray)), best], ANGLES[best]
+        most = window[np.arange(len(ray)), best]
+        return (most, ANGLES[best], ray.sum(1) - most) if around else (most, ANGLES[best])
 
     # ------------------------------------------------------------ 이동 거리
     def travel(self, pose, partner=None, squeeze=False):
@@ -173,13 +179,15 @@ class RoomSearch:
             ok = ok & (np.hypot(self.X - p.x, self.Y - p.y) > (gap or self.tuning.partner_distance))
         return ok
 
-    def next_view(self, region, pose, partner=None, keep_out=(), partner_view=None, route=(), first=None, back=False, least=None, squeeze=False):
+    def next_view(self, region, pose, partner=None, keep_out=(), partner_view=None, route=(), first=None, back=False, least=None, squeeze=False, turn_around=False, own_side=False):
         """다음에 갈 자리와 방향. 더 볼 곳이 없으면 None.
 
         partner_view 는 짝이 가서 볼 자세. 짝이 볼 곳은 빼고, 짝과 반대쪽을 보는 자리를 더 좋게 친다.
         route 는 짝이 지나갈 길의 점들. 그 옆에는 서지 않는다.
         back 이 True 면 후진할 수 있는 로봇으로 보고 걸리는 시간을 센다.
         least 는 이보다 적게 보이는 자리는 가지 않는 넓이(기본은 min_gain).
+        own_side 가 True 면 짝에게 더 가까운 자리는 고르지 않는다(짝이 아직 수색 중). 작은 틈을 보러 상대편으로 건너가다 길에서 마주 서지 않게 한다.
+        turn_around 가 True 면 그 자리에서 크게 돌아 볼 수 있는 바닥도 쳐준다(작은 방. 두 대가 나란히 수색하는 큰 방에서는 둘이 같은 자리로 몰린다).
         first 는 관제가 알려 준 마지막 목격 위치. 그 둘레의 미확인 바닥을 더 급한 것으로 친다.
         """
         least = self.tuning.min_gain if least is None else least
@@ -207,7 +215,9 @@ class RoomSearch:
         pick = lambda a, n: a[self.random.permutation(len(a))[:n]]
         spots = np.concatenate([pick(spots, 110), pick(near, 110)])
         x, y = self.X[spots[:, 0], spots[:, 1]], self.Y[spots[:, 0], spots[:, 1]]
-        gain, yaw = self._gain(x, y, weight)
+        gain, yaw, around = self._gain(x, y, weight, around=True)
+        if turn_around:
+            gain = gain + ROUND * around                # 한 자리에서 한 번 훑어 많이 보이는 곳이 낫다. 서는 횟수가 준다
         gain = np.where(self._gain(x, y, real)[0] > least, gain, 0.)            # 갈 만한지는 실제 넓이로 가른다
         heading = np.arctan2(y - pose.y, x - pose.x)
         turning = abs(wrap(heading - pose.yaw)) + abs(wrap(yaw - heading))
@@ -224,7 +234,7 @@ class RoomSearch:
             again |= (np.hypot(x - v.x, y - v.y) < SAME_SPOT) & (abs(wrap(yaw - v.yaw)) < SAME_YAW)
         score = np.where((gain > least) & ~again, gain * np.exp(-seconds / 9. - turning / TURN_COST), -1.)         # 넓게 보이되 오래 걸리면 깎는다
         if isinstance(partner, (list, tuple)) and partner and partner[0] is not None:            # 짝에게 더 가까운 곳은 짝 몫. 서로 상대편으로 건너가다 길에서 마주 서지 않게 한다
-            score = np.where((score > 0) & (np.hypot(x - partner[0].x, y - partner[0].y) < np.hypot(x - pose.x, y - pose.y)), score * PARTNER_SIDE, score)
+            score = np.where((score > 0) & (np.hypot(x - partner[0].x, y - partner[0].y) < np.hypot(x - pose.x, y - pose.y)), score * (0. if own_side else PARTNER_SIDE), score)
         room_left = np.clip((self.dist[spots[:, 0], spots[:, 1]] - self.tuning.clearance) / WALL_ROOM, 0., 1.)
         score = np.where(score > 0, score * (NEAR_WALL + (1 - NEAR_WALL) * room_left), score)               # 벽에 바짝 붙은 자리는 떠날 때 Nav2 가 막힌다
         i = int(score.argmax())
@@ -253,12 +263,15 @@ class RoomSearch:
             out.append((float(self.X[r, c]), float(self.Y[r, c])))
         return out
 
-    def slice_view(self, region, pose, goal, partner=None, partner_view=None, keep_out=()):
+    def slice_view(self, region, pose, goal, partner=None, partner_view=None, keep_out=(), strict=False):
         """각 쪼개기. goal 로 가는 길에서 미확인 사각이 옆으로 열리는데 카메라(앞쪽)에는 안 들어오는 첫 자리와 그쪽 방향.
 
         지나친 뒤에 돌아보지 않고, 새로 열린 만큼 먼저 확인하고 나아가게 한다. 그런 곳이 없으면 None.
         keep_out 은 대상들의 위치. 그 가까이에서는 서지 않는다(골랐다가 바로 버리기를 되풀이하지 않게).
+        strict 는 큰 방의 기둥, 칸막이 모서리용: 더 멀리(1.1 m)까지 따지고, 곧 화면에 들어올 것이라며 미루지 않는다. 좁은 방은 들어가는 자리(yaml 의 entry)가 이미 나눠져 있다.
         """
+        reach, wait, least, end = (PIE_NEAR, PIE_NEXT, PIE_MIN, .12) if strict else (SLICE_NEAR, SLICE_NEXT, SLICE_MIN, .25)
+        side = math.pi if strict else SLICE_SIDE
         left = self.remaining(region)
         if partner_view is not None:
             left &= ~self.floor_view(partner_view)
@@ -270,25 +283,50 @@ class RoomSearch:
         views = [self.floor_view(Pose(*q, a), fov=SLICE_FOV) for q, a in zip(way, yaw)]
         views.append(self.floor_view(goal))
         for i, (x, y) in enumerate(way):
-            if math.hypot(goal.x - x, goal.y - y) < .25:
+            if math.hypot(goal.x - x, goal.y - y) < end:
                 return None
             ahead = (left & views[i]).sum()
             left = left & ~views[i]
-            open_ = left & self.visible(Pose(x, y), reach=SLICE_NEAR) & ~np.logical_or.reduce(views[i:i + SLICE_NEXT])
+            open_ = left & self.visible(Pose(x, y), reach=reach) & ~np.logical_or.reduce(views[i:i + wait])
             size = open_.sum() * self.spec.res ** 2
-            if size < SLICE_MIN or (size < SLICE_SURE and ahead > open_.sum()):      # 옆이 좁은 틈이고 앞에 더 넓은 미확인이 있으면 앞을 놓치지 않는다
+            if size < least or (size < SLICE_SURE and ahead > open_.sum()):      # 옆이 좁은 틈이고 앞에 더 넓은 미확인이 있으면 앞을 놓치지 않는다
+                continue
+            if i and math.hypot(x - pose.x, y - pose.y) < SLICE_STEP:
                 continue
             if any(math.dist(t, (x, y)) < self.tuning.keep_out for t in keep_out):
                 continue
-            _, turn = self._gain(np.array([x]), np.array([y]), open_ * 1., SLICE_NEAR, .03)
+            _, turn = self._gain(np.array([x]), np.array([y]), open_ * 1., reach, .03)
             spot = Pose(x, y, float(turn[0]))
             if abs(wrap(spot.yaw - yaw[i])) < SLICE_FOV / 2:       # 거의 앞쪽이면 가면서 저절로 보인다
                 continue
-            if abs(wrap(spot.yaw - yaw[i])) > SLICE_SIDE or i == 0 and abs(wrap(spot.yaw - pose.yaw)) > SLICE_SIDE:
+            if abs(wrap(spot.yaw - yaw[i])) > side or i == 0 and abs(wrap(spot.yaw - pose.yaw)) > side:
                 continue
             if not any(math.hypot(x - v.x, y - v.y) < SAME_SPOT and abs(wrap(spot.yaw - v.yaw)) < SAME_YAW for v in self.visited):
                 return spot
         return None
+
+    def sweep_turn(self, region, pose, partner_view=None, share=None, limit=2 * math.pi):
+        """한 번에 훑기. 이 자리에서 보이는데 아직 확인 안 된 바닥을 작은 틈까지 한쪽으로 이어 돌아 모두 보는 각(부호 있음). 없으면 None.
+
+        limit 보다 크게는 돌지 않는다. 짝이 보고 있는 바닥은 뺀다.
+        share 는 짝도 훑을 자리. 둘이 같은 곳을 겹쳐 훑지 않게, 거기서 보이고 짝에게 더 가까운 바닥은 짝에게 맡긴다.
+        """
+        left = self.remaining(region) & self.floor_view(pose, fov=2 * math.pi) & ~self.floor_view(pose)
+        if share is not None:
+            left &= ~self.floor_view(share, fov=2 * math.pi) | (np.hypot(self.X - share.x, self.Y - share.y) > np.hypot(self.X - pose.x, self.Y - pose.y))
+        if partner_view is not None:
+            left &= ~self.floor_view(partner_view)
+        cell = self.spec.res ** 2
+        if left.sum() * cell < CLEAR_MIN:
+            return None
+        side = np.mod(np.arctan2(self.Y[left] - pose.y, self.X[left] - pose.x) - pose.yaw, 2 * math.pi)
+        ways = []
+        for sign, a in ((1, side), (-1, 2 * math.pi - side)):
+            a = np.sort(a[a < limit + self.hfov * .5 - .1])
+            if len(a) * cell >= CLEAR_MIN:
+                turn = max(.1, float(a[-1 - min(int(CLEAR_LEFT / cell), len(a) - 1)]) - self.hfov * .5 + .1)
+                ways.append((-len(a), turn, sign * turn))                           # 더 많이 보이는 쪽, 같으면 덜 도는 쪽
+        return min(ways)[2] if ways else None
 
     def turn_side(self, pose, turn, left, wound=0.):
         """제자리에서 turn 만큼 돌 때 어느 쪽으로 돌지. 크게 돌 때만 고르고, 답은 부호가 있는 각이다(180도를 넘을 수 있다).
@@ -423,6 +461,23 @@ class RoomSearch:
             return None
         near = lambda t: np.hypot(x - t[0], y - t[1])
         return way if all((near(t) > min(BACK_THING, near(t)[0] - .02))[far > .05].all() for t in things) else None
+
+    def way_out(self, pose, goal, things=()):
+        """모서리에 바짝 붙어 막혔을 때 벽에서 멀어지는 짧고 곧은 길. 앞을 보고 간다. 갈 길(goal) 쪽에 가까운 방향이 낫다. 더 멀어질 곳이 없으면 None."""
+        angle = np.linspace(-math.pi, math.pi, 36, endpoint=False)[:, None]
+        d = np.arange(0., OUT_FAR + .01, .05)[None]
+        x, y = pose.x + d * np.cos(angle), pose.y + d * np.sin(angle)
+        r, c, ok = self.spec.cells(x, y)
+        wall = self.dist[r, c]
+        good = (ok & (self.cells[r, c] != WALL) & (ndi.binary_dilation(self.seen, iterations=3)[r, c] | (d < .1)) & (wall >= wall[:, :1] - .02)).all(1)
+        for t in things:
+            near = np.hypot(x - t[0], y - t[1])
+            good &= (near >= np.minimum(BACK_THING, near[:, :1] - .02)).all(1)
+        gain = np.minimum(wall[:, -1], OUT_GAP) - wall[:, 0]
+        off = abs(wrap(angle[:, 0] - math.atan2(goal.y - pose.y, goal.x - pose.x)))
+        score = np.where(good & (gain >= OUT_GAIN), gain - .05 * off, -np.inf)
+        i = int(score.argmax())
+        return list(zip(x[i].tolist(), y[i].tolist())) if np.isfinite(score[i]) else None
 
     def back_off(self, pose, target, gap, things=()):
         """대상이 gap 보다 가까울 때, 보던 쪽을 그대로 보며 뒤로 물러날 길. 충분히 멀거나 화면 밖이거나 뒤가 막혔으면 None.

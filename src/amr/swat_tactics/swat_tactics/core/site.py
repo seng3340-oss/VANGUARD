@@ -46,6 +46,7 @@ class Room:
     stack: tuple = ()       # 문밖 대기 자리 (왼쪽, 오른쪽). 비우면 문 양옆으로 계산한다. 문이 벽 끝에 붙어 있을 때 직접 적는다
     guard: Pose = None      # stack 가운데 문밖 로봇이 지킬 자리(문 옆 코너). 이 자리에 온 로봇은 짝이 들어간 뒤에도 움직이지 않는다. 비우면 문에 가까운 쪽이 먼저 들어간다
     entry: tuple = ()       # 혼자 들어갈 때 차례로 서서 볼 자세. 문턱에서 문 옆 구석부터 보고 들어간다. 이미 본 쪽은 건너뛴다. 비우면 문 안쪽에서 양옆을 본다
+    cover: tuple = ()       # 앞 로봇이 안쪽으로 들어가는 대로 짝이 따라 들어와 볼 자리들(바깥부터). 비우면 문밖에 남는다
     narrow: tuple = ()      # 방 안의 좁은 목 ((x, y), ...). 짝이 지나가도록 여기에는 서지 않는다
 
     def contains(self, x, y, margin=0.0):
@@ -111,7 +112,7 @@ def parse_site(d):
     for name, r in d['rooms'].items():
         door = r['door']
         room = Room(name, r['kind'], tuple(map(float, r['bounds'])),
-                    Pose(float(door[0]), float(door[1]), math.radians(door[2])), float(r['door_width']), r.get('parent', ''), tuple(pose(v) for v in r.get('stack', ())), pose(r['guard']) if 'guard' in r else None, tuple(pose(v) for v in r.get('entry', ())), tuple(pose((*v, 0.)) for v in r.get('narrow', ())))
+                    Pose(float(door[0]), float(door[1]), math.radians(door[2])), float(r['door_width']), r.get('parent', ''), tuple(pose(v) for v in r.get('stack', ())), pose(r['guard']) if 'guard' in r else None, tuple(pose(v) for v in r.get('entry', ())), tuple(pose(v) for v in r.get('cover', ())), tuple(pose((*v, 0.)) for v in r.get('narrow', ())))
         if room.kind not in ('big', 'small'):
             raise ValueError(f'{name}: kind 는 big 또는 small 이어야 합니다')
         if not room.contains(room.door.x, room.door.y, .15):
