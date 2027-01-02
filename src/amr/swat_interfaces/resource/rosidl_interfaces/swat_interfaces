@@ -1,0 +1,8 @@
+msg/Detection.msg
+msg/MapObject.msg
+msg/MapObjects.msg
+msg/MissionState.msg
+msg/TacticalStatus.msg
+msg/TacticalTask.msg
+msg/Target.msg
+srv/DeclareEmergency.srv

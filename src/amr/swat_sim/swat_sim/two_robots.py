@@ -19,7 +19,6 @@ from std_msgs.msg import String
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
 from swat_interfaces.msg import Detection, MissionState
-from swat_interfaces.ros import json_publisher, json_subscription
 from .worlds import WORLDS
 
 RADIUS = .17
@@ -38,7 +37,8 @@ class Body:
         self.t_cmd, self.hits, self.touch = -9., 0, False
         self.g = np.random.default_rng(seed)
         pub = lambda t, k, q=qos_profile_sensor_data: node.create_publisher(t, f'/{name}/{k}', q)
-        self.scan, self.odom, self.cam, self.det = pub(LaserScan, 'scan'), pub(Odometry, 'odom'), pub(CameraInfo, 'oakd/rgb/camera_info'), json_publisher(node, Detection, f'/{name}/detections', 10)
+        self.scan, self.odom, self.cam = pub(LaserScan, 'scan'), pub(Odometry, 'odom'), pub(CameraInfo, 'oakd/rgb/camera_info')
+        self.det = node.create_publisher(Detection, f'/{name}/detections', 10)
         remap = Node(f'{name}_tf', namespace=name, cli_args=['--ros-args', '-r', '/tf:=tf', '-r', '/tf_static:=tf_static'], use_global_arguments=False)
         self.keep, self.tfb, self.tfs = remap, TransformBroadcaster(remap), StaticTransformBroadcaster(remap)
         node.create_subscription(TwistStamped, f'/{name}/cmd_vel', self.on_cmd, 10)
@@ -60,7 +60,7 @@ class TwoRobots(Node):
         self.wall_error = self.declare_parameter('wall_error', 0.).value            # 실제 벽이 맵과 어긋난 정도 m (demo 만)
         self.t, self.k, self.dt = 1., 0, .02
         self.floor, self.event = self.world.floor(wall_error=self.wall_error), False
-        json_subscription(self, MissionState, '/swat/mission_state', self.on_mission, 10)
+        self.create_subscription(MissionState, '/swat/mission_state', self.on_mission, 10)
         self.clock = self.create_publisher(Clock, '/clock', 10)
         self.truth = self.create_publisher(String, '/swat_sim/truth', 10)
         self.r = [Body(self, f'robot{i + 1}', self.world.start[i], self.world.placed[i], i + 1) for i in range(2)]

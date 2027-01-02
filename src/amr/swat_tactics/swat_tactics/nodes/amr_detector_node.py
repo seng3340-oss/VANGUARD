@@ -1,4 +1,4 @@
-"""노드 amr_detector: 로봇 OAK-D 카메라로 물체 5종(+총)을 탐지해 map 좌표로 /<robot>/detections(JSON) 발행.
+"""노드 amr_detector: 로봇 OAK-D 카메라로 물체 5종(+총)을 탐지해 map 좌표로 /<robot>/detections(swat_interfaces/msg/Detection) 발행.
 
 부드러운 화면을 위해 역할을 3갈래로 나눈다:
   1) ROS 스레드: 압축 RGB/Depth 바이트만 즉시 저장 (디코딩 대기 없음)
@@ -25,8 +25,8 @@ import tf2_geometry_msgs  # noqa: F401  # PointStamped 의 tf_buffer.transform �
 from tf2_ros import Buffer, TransformListener
 from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Navigator
 
-from swat_interfaces.msg import Detection, Header, MissionState
-from swat_interfaces.ros import json_publisher, json_subscription
+from std_msgs.msg import Header
+from swat_interfaces.msg import Detection, MissionState
 
 # amr_camera 라벨 -> swat_tactics 라벨 맞춤 (나머지 terrorist, hostage, bomb, box 는 동일)
 LABEL_MAP = {'hazard': 'bag'}
@@ -124,8 +124,8 @@ class AmrDetector(Node):
         self.create_subscription(CompressedImage, 'oakd/rgb/image_raw/compressed', self.on_rgb, LATEST_QOS)
         self.create_subscription(CompressedImage, 'oakd/stereo/image_raw/compressedDepth', self.on_depth, LATEST_QOS)
         self.create_subscription(CameraInfo, 'oakd/rgb/camera_info', self.on_info, LATEST_QOS)
-        json_subscription(self, MissionState, '/swat/mission_state', self.on_mission_state, 10)
-        self.pub = json_publisher(self, Detection, 'detections', 10)
+        self.create_subscription(MissionState, '/swat/mission_state', self.on_mission_state, 10)
+        self.pub = self.create_publisher(Detection, 'detections', 10)
 
         self.stop_event = threading.Event()
         self.ai_thread = threading.Thread(target=self.ai_loop, daemon=True)
@@ -271,8 +271,8 @@ class AmrDetector(Node):
                         header=Header(frame_id='map'),
                         label=swat_label,
                         confidence=float(box.score),
-                        x=obj_xy[0],
-                        y=obj_xy[1],
+                        x=float(obj_xy[0]),
+                        y=float(obj_xy[1]),
                     ))
                     self.get_logger().info(
                         f'[탐지] {swat_label} ({box.score:.2f}) dist={dist:.2f}m -> map=({obj_xy[0]:.2f}, {obj_xy[1]:.2f})',

@@ -10,7 +10,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import String
-from vanguard_msgs.srv import StartSituation
+from vanguard_interface.srv import StartSituation
 from .core import Session
 from .pose_association import DEFAULT_MAX_DISTANCE_PX
 from .asset_paths import asset_paths, default_pose_model
@@ -164,14 +164,16 @@ class Detecting(Node):
             # 발행 중지와 상황 종료는 분리한다. 종료를 호출하면 이전 경로가 사라지므로
             # 활성 상황은 유지하고 확정한 좌표와 관측 시각만 보관한다.
             result, response.message = self.session.report(request.situation_id)
-            response.situation_id = request.situation_id
+            # 요청과 같은 번호를 돌려준다. 실패할 때도 어느 상황에 대한 응답인지
+            # 확인할 수 있고, 성공한 경우에만 Situation 메시지에 관측 위치를 채운다.
+            response.situation.situation_id = request.situation_id
             response.success = result is not None
             if result is not None:
                 # 관제에 전달하는 위치는 이미 지도 좌표로 변환돼 있다. 여기서 한 번 더
                 # 좌표 변환을 하거나 현재 시간을 덮어쓰면 마지막 발행 결과와 달라진다.
-                response.position.header.frame_id = result["frame_id"]
-                fill_stamp(response.position.header.stamp, result["stamp"])
-                fill_point(response.position.point, result["point"])
+                response.situation.position.header.frame_id = result["frame_id"]
+                fill_stamp(response.situation.position.header.stamp, result["stamp"])
+                fill_point(response.situation.position.point, result["point"])
         return response
 
     def on_end(self,request,response):

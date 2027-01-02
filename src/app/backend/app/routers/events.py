@@ -1,5 +1,6 @@
 """세션별 녹화 영상과 로봇 이동 경로를 관제 화면의 공통 이력 형식으로 제공한다."""
 
+import os
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
@@ -92,8 +93,13 @@ async def history(
                     "payload": {"cameraId": camera, **frame},
                 })
 
-    # 화면은 ROS 토픽 문자열을 필터로 보낸다. 로봇의 영상과 좌표를 섞지 않도록
-    # 작업 상태 토픽만 경로 이력에 대응시키고, 알 수 없는 토픽은 빈 목록을 반환한다.
+    # 백엔드가 ROS를 구독할 때 사용하는 타입 이름을 표시한다. 저장된 이력은 필드 일부만
+    # 추린 데이터이므로 원본 ROS 메시지나 전체 직렬화 바이트를 내보내지 않는다.
+    status_type = "swat_interfaces/msg/TacticalStatus"
+    if os.getenv("VANGUARD_AMR_INTERFACE", "ros2").lower() == "json":
+        status_type = "std_msgs/msg/String"
+
+    # 작업 상태 토픽만 경로 이력에 연결한다. 등록되지 않은 토픽은 빈 목록을 반환한다.
     robots = {f"/{r['_id']}/tactical_status": r["_id"] for r in await database.robots.find({}, {"_id": 1}).to_list()}
     if not topic or topic in robots:
         tasks = await database.robot_tasks.find(
@@ -107,7 +113,7 @@ async def history(
                 robot = task["robotId"]
                 rows.append({
                     "eventId": point.pop("_id"), "receivedAt": point.pop("receivedAt"),
-                    "topic": f"/{robot}/tactical_status", "messageType": "std_msgs/msg/String",
+                    "topic": f"/{robot}/tactical_status", "messageType": status_type,
                     "hasImage": False, "dataId": task["dataId"],
                     "payload": {"robot": robot, "task_id": task["rosTaskId"], "note": task["taskName"],
                                 "position_valid": True, **point},

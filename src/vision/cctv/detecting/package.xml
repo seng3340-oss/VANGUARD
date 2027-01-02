@@ -6,7 +6,7 @@
   <license>LicenseRef-Project-Internal</license>
   <!-- 두 노드는 같은 서비스 규격으로 빌드해야 서로를 검색할 수 있다. -->
   <buildtool_depend>ament_python</buildtool_depend>
-  <exec_depend>vanguard_msgs</exec_depend>
+  <exec_depend>vanguard_interface</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>rclpy</exec_depend><exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend><exec_depend>geometry_msgs</exec_depend>

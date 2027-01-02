@@ -13,9 +13,11 @@ from rclpy.node import Node
 from rclpy.utilities import remove_ros_args
 from swat_interfaces.ros import START_PATROL, STOP, CommandClient
 
+from .amr_status import use_legacy_amr
+
 
 AmrCommand = Literal["start_patrol", "stop"]
-COMMAND_TOPICS = {"start_patrol": START_PATROL, "stop": STOP}
+COMMAND_SERVICES = {"start_patrol": START_PATROL, "stop": STOP}
 
 
 class AmrCommandResult(TypedDict):
@@ -28,11 +30,17 @@ class AmrPublisher:
     """호출부와 같은 비동기 이벤트 루프에서 AMR 명령 한 종류를 처리한다."""
 
     def __init__(self, node: Node, command: AmrCommand) -> None:
-        # AMR 팀의 토픽 이름과 요청·응답 처리를 공용 클라이언트에서 가져온다.
-        self._client = CommandClient(node, COMMAND_TOPICS[command])
+        # 표준 ROS 2 클라이언트가 기본이다. 이전 관제 장비를 명시적으로 선택했을 때만
+        # String 발행기를 등록한다. 응답이 늦어졌다고 다른 통신 수단으로 한 번 더 보내지 않는다.
+        if use_legacy_amr():
+            from .amr_legacy import LegacyCommandClient
+
+            self._client = LegacyCommandClient(node, COMMAND_SERVICES[command])
+        else:
+            self._client = CommandClient(node, COMMAND_SERVICES[command])
 
     async def send(self, *, request_id: UUID, timeout: float = 3.0) -> AmrCommandResult:
-        """발행기와 응답 구독이 연결되면 명령 한 건을 보내고 응답을 기다린다."""
+        """AMR 명령 경로가 준비되면 명령 한 건을 보내고 응답을 기다린다."""
         identifier = str(request_id)
         async with asyncio.timeout(timeout):
             while not self._client.ready():
@@ -74,8 +82,8 @@ async def _send_once(node: Node, command: AmrCommand, request_id: UUID) -> AmrCo
 def main(args: list[str] | None = None) -> int:
     argv = sys.argv if args is None else args
     parser = argparse.ArgumentParser(description="AMR에 순찰 시작 또는 정지 명령을 한 번 보냅니다.")
-    parser.add_argument("command", choices=COMMAND_TOPICS, help="보낼 AMR 명령")
-    parser.add_argument("--request-id", type=UUID, help="응답을 못 받은 요청을 확인할 때 이전 요청의 UUID를 사용합니다.")
+    parser.add_argument("command", choices=COMMAND_SERVICES, help="보낼 AMR 명령")
+    parser.add_argument("--request-id", type=UUID, help="관제에서 결과를 대조할 요청 UUID를 지정합니다.")
     options = parser.parse_args(remove_ros_args(args=argv)[1:])
     request_id = options.request_id or uuid4()
 
