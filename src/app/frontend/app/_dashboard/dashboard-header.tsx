@@ -30,6 +30,19 @@ export function DashboardHeader({ state, phase, layout, onLayoutChange }: {
   layout: DashboardLayout;
   onLayoutChange: (layout: DashboardLayout) => void;
 }) {
+  const [logoutError, setLogoutError] = useState(false);
+  async function logout() {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (response.ok) {
+        window.location.replace("/login");
+        return;
+      }
+    } catch {
+      // 연결이 끊기면 화면에서 다시 시도할 수 있게 한다.
+    }
+    setLogoutError(true);
+  }
   const { archive, cameras } = state;
   const cameraCount = cameras.filter((id) => state.videos[id].connected).length;
   const robotCount = robots.filter((id) => state.robots[id].connected).length;
@@ -56,6 +69,8 @@ export function DashboardHeader({ state, phase, layout, onLayoutChange }: {
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/history" className={headerButton}>저장 이력</Link>
+          <button type="button" className={headerButton} onClick={logout}>로그아웃</button>
+          {logoutError && <span role="alert">로그아웃을 다시 시도하세요.</span>}
           <Clock />
         </div>
       </header>

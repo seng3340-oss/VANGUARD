@@ -7,6 +7,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pymongo.errors import PyMongoError
 
+from app.routers.auth import current_session, require_user
 from app.services.monitor import VIDEO_TIMEOUT
 from app.services.situations import SituationConflict
 
@@ -52,7 +53,7 @@ class StartSituationResponse(BaseModel):
     position: FinalPosition | None
 
 
-def control_monitor(request: Request):
+def control_monitor(request: Request, _user=Depends(require_user)):
     """관제 수집기가 실행 중일 때만 발생·종료 요청을 기존 ROS 클라이언트에 전달한다."""
     monitor = request.app.state.monitor
     if monitor is None or monitor.cctv_client is None:
@@ -119,6 +120,9 @@ async def live_monitor(socket: WebSocket):
     if socket.headers.get("origin") not in socket.app.state.frontend_origins:
         await socket.close(code=1008)
         return
+    if not await current_session(socket):
+        await socket.close(code=1008)
+        return
     await socket.accept()
     monitor = socket.app.state.monitor
     if monitor is None:
@@ -126,6 +130,7 @@ async def live_monitor(socket: WebSocket):
         await socket.close(code=1013)
         return
 
+    next_auth_check = monotonic() + 5
     last_floor = None
     last_snapshot = None
     last_frames: dict[str, bytes] = {}
@@ -133,6 +138,11 @@ async def live_monitor(socket: WebSocket):
     try:
         while not disconnected.done():
             now = monotonic()
+            if now >= next_auth_check:
+                if not await current_session(socket):
+                    await socket.close(code=1008)
+                    return
+                next_auth_check = now + 5
             floor = monitor.floor
             if floor is not last_floor:
                 await socket.send_json({"type": "map", "map": floor})

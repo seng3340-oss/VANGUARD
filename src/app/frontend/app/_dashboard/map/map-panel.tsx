@@ -125,7 +125,7 @@ export function MapPanel({ ref, state, visible, selectedChannel, onSelect }: Map
             <span key={label} className="flex items-center gap-1"><i className={`size-[9px] ${color}`} />{label}</span>
           ))}
         </div>
-        <span>지도와 같은 좌표계의 최신 AMR 위치 표시</span>
+        <span>{state.map ? "지도와 같은 좌표계의 최신 AMR 위치 표시" : "예시 평면도 · 실시간 지도 수신 대기"}</span>
       </div>
 
       {visible && preview?.marker.isConnected && <DevicePreview preview={preview} state={state} onClose={closePreview}
