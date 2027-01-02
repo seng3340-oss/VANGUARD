@@ -14,7 +14,6 @@ from sensor_msgs.msg import LaserScan
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from swat_interfaces.msg import TacticalStatus
-from swat_interfaces.ros import json_subscription
 
 from ..core.geometry import Pose
 from ..core.scan_filter import remove_partner
@@ -31,7 +30,7 @@ class ScanFilter(Node):
         self.tf = Buffer()
         self.tf_listener = TransformListener(self.tf, self)
         self.create_subscription(TransformStamped, 'site_transform', self.on_transform, LATCHED)
-        json_subscription(self, TacticalStatus, f'/{partner}/tactical_status', self.on_partner, 10)
+        self.create_subscription(TacticalStatus, f'/{partner}/tactical_status', self.on_partner, 10)
         self.create_subscription(LaserScan, 'scan', self.on_scan, qos_profile_sensor_data)
         self.pub = self.create_publisher(LaserScan, 'scan_filtered', qos_profile_sensor_data)
 

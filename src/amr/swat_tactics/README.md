@@ -1,22 +1,25 @@
 # swat_tactics: 두 대 전술 수색 (TurtleBot 4 두 대, ROS 2 Jazzy)
 
-두 로봇이 **기존 맵을 아는 상태로** 시작해 세 가지 모드로 건물을 확인하고, 사건 뒤 **기존 맵에 없던 물체**를 찾아 박스, 폭탄, 가방, 테러범, 인질로 구분합니다.
+두 로봇이 **기존 맵을 아는 상태로** 시작해 선포 한 번으로 **복도 → 큰 방 → 작은 방**을 이어서 확인하고, **기존 맵에 없던 물체**를 찾아 박스, 폭탄, 가방, 테러범, 인질로 구분합니다.
 (맵 없이 SLAM 으로 시작하는 방식도 `localization:=slam` 으로 그대로 쓸 수 있습니다.)
 비무장 정찰입니다. "엄호"는 짝이 움직이는 쪽을 카메라로 비추고 알리는 것입니다. 테러범인지 민간인인지의 최종 판단은 관제 요원이 합니다.
 
 | 모드 | 언제 | 두 로봇의 움직임 |
 |---|---|---|
-| 1 순찰 | 평소 | 복도 안에서만, 두 대가 서로 반대 방향으로 돈다 (0.13 m/s). 방에는 들어가지 않는다 |
-| 2 큰 방 | 관제 요원이 테러 상황을 선포 | 문밖 양옆에 선 뒤 1초쯤 차이로 출발해 곧은 길로 엇갈려 진입. 그다음 **두 대가 동시에** 움직이며 서로 다른 쪽과 짝의 등 뒤를 본다 (0.26 m/s). **잠깐이라도 서면 아직 확인 안 된 쪽으로 돌아본다** |
-| 3 작은 방 | 큰 방을 끝낸 뒤 그 안의 작은 방 | 한 대 진입, 한 대 문밖 경계. 안에서 테러범이나 인질을 찾으면 문밖 로봇도 합류해, 한 대는 사람을 계속 보고 한 대는 남은 사각지대를 본다 |
+| 1단계 복도 | 관제 요원이 테러 상황을 선포하면 바로 | 두 대가 함께 움직이며 서로 다른 쪽의 미확인 구역을 확인한다. 다 보면 **선포를 다시 기다리지 않고** 큰 방 문 앞으로 간다 |
+| 2단계 큰 방 | 복도 확인이 끝난 뒤 | 문밖 양옆에 선 뒤 1초쯤 차이로 출발해 곧은 길로 엇갈려 진입. 그다음 **두 대가 동시에** 움직이며 서로 다른 쪽과 짝의 등 뒤를 본다 (0.26 m/s). **잠깐이라도 서면 아직 확인 안 된 쪽으로 돌아본다** |
+| 3단계 작은 방 | 큰 방을 끝낸 뒤 그 안의 작은 방 | 한 대 진입, 한 대 문밖 경계. 안에서 테러범이나 인질을 찾으면 문밖 로봇도 합류해, 한 대는 사람을 계속 보고 한 대는 남은 사각지대를 본다 |
 
 ## 1. 폴더와 파일
 
 ```
-swat_interfaces/                 통신 규격 (파이썬 패키지. std_msgs/String 에 JSON 으로 담음). 관제에 줄 표는 그 안의 README.md
-  swat_interfaces/msg.py         메시지 종류와 JSON 변환: TacticalTask, TacticalStatus, Detection, MapObjects, MissionState
-  swat_interfaces/ros.py         토픽으로 보내기, 받기, 관제 명령과 응답
-  swat_interfaces/command.py     터미널에서 명령 보내기
+swat_interfaces/                 메시지와 서비스
+  msg/TacticalTask.msg           mission_manager -> 로봇: 지금 할 동작 하나
+  msg/TacticalStatus.msg         로봇 -> mission_manager: 결과, 위치
+  msg/Detection.msg              amr_detector -> mission_manager: 탐지 하나
+  msg/MapObject(s).msg           map_compare -> mission_manager: 기존 맵에 없던 물체 목록
+  msg/Target.msg, MissionState.msg   관제 화면용 대상 목록, 임무 상태
+  srv/DeclareEmergency.srv       테러 상황 선포 (목표 x, y)
 swat_tactics/
   config/swat_real_site.yaml ★   실제 로봇이 쓰는 파일(기본값): 로봇 이름. 나머지는 swat_map_site.yaml 을 물려받는다
   config/swat_map_site.yaml ★    SLAM 맵(SWAT_map)과 도면 → 맵 변환(map_pose). 나머지는 demo_site.yaml 을 물려받는다
@@ -71,32 +74,36 @@ swat_gazebo/                     가제보 시연장과 터틀봇4 두 대. 사�
 |---|---|---|---|
 | /robotN/scan_filtered | sensor_msgs/LaserScan | scan_filter → amcl(또는 slam_toolbox), map_compare | 짝 로봇이 찍힌 점을 지운 라이다. Nav2 는 원래 scan 을 쓴다 |
 | /robotN/scan | sensor_msgs/LaserScan | 로봇 → Nav2, scan_filter, tactical_search, nav_starter | 원래 라이다. tactical_search 는 짝의 실제 위치를 재는 데 쓴다 |
-| /swat/new_objects | std_msgs/String (JSON MapObjects) | map_compare → mission_manager | 기존 맵에 없던 물체의 번호, 위치, 크기 (1 Hz) |
+| /swat/new_objects | swat_interfaces/MapObjects | map_compare → mission_manager | 기존 맵에 없던 물체의 번호, 위치, 크기 (1 Hz) |
 | /robotN/virtual_obstacles | sensor_msgs/PointCloud2 | tactical_search → Nav2 costmap | 라이다에 안 보이거나 작게 보이는 것을 원으로 넣는다: 짝의 몸통, 투명 박스, 폭탄과 가방 둘레 |
-| /robotN/tactical_task | std_msgs/String (JSON TacticalTask) | mission_manager → tactical_search | HOLD, GOTO, SWEEP_STEP, COVER, GUARD, OBSERVE |
-| /robotN/tactical_status | std_msgs/String (JSON TacticalStatus) | tactical_search → mission_manager, 짝, map_merger | RUNNING, DONE, FAILED, EMPTY, 위치, 가려는 자리와 거기서 볼 방향(goal_yaw) (5 Hz). 짝은 이것을 보고 다른 쪽을 고른다 |
-| /robotN/detections | std_msgs/String (JSON Detection) | amr_detector → mission_manager | 이름표, 신뢰도, 그 로봇의 map 좌표 |
+| /robotN/tactical_task | swat_interfaces/TacticalTask | mission_manager → tactical_search | HOLD, GOTO, SWEEP_STEP, COVER, GUARD, OBSERVE |
+| /robotN/tactical_status | swat_interfaces/TacticalStatus | tactical_search → mission_manager, 짝, map_merger | RUNNING, DONE, FAILED, EMPTY, 위치, 가려는 자리와 거기서 볼 방향(goal_yaw) (5 Hz). 짝은 이것을 보고 다른 쪽을 고른다 |
+| /robotN/detections | swat_interfaces/Detection | amr_detector → mission_manager | 이름표, 신뢰도, 그 로봇의 map 좌표 |
 | /robotN/site_transform | geometry_msgs/TransformStamped | map_compare(또는 map_merger) → tactical_search, mission_manager | 로봇의 map → 공통 좌표 site. 기존 맵을 쓰면 현장 yaml 의 map_pose 를 뒤집은 값이고 두 대가 같다 |
 | /robotN/seen | nav_msgs/OccupancyGrid | tactical_search → map_compare(또는 map_merger) | 그 로봇의 카메라가 본 바닥 (1 Hz) |
 | /swat/map, /swat/seen | nav_msgs/OccupancyGrid | map_compare(또는 map_merger) → tactical_search, 관제 | 기존 맵 + 새로 생긴 것, 두 대가 본 바닥 (1 Hz) |
-| /swat/mission_state | std_msgs/String (JSON MissionState) | mission_manager → 관제, tactical_search | 상태, 모드, 역할, 대상 목록 (5 Hz). 대상 위치는 도면 좌표 x, y 와 맵 좌표 map_x, map_y 를 함께 보낸다. 0.5초 끊기면 로봇이 멈춘다 |
-| /swat/start_patrol, /swat/stop | std_msgs/String (JSON), std_srvs/Trigger 서비스도 됨 | 관제 → mission_manager | 순찰 시작, 정지. 답은 `<토픽>/response` |
-| /swat/declare_emergency | std_msgs/String (JSON) | 관제 → mission_manager | 테러 상황 선포. x, y 는 **맵 좌표**(RViz 에서 읽은 값) |
+| /swat/mission_state | swat_interfaces/MissionState | mission_manager → 관제, tactical_search | 상태, 모드, 역할, 대상 목록 (5 Hz). 대상 위치는 도면 좌표 x, y 와 맵 좌표 map_x, map_y 를 함께 보낸다. 0.5초 끊기면 로봇이 멈춘다 |
+| /swat/stop | std_srvs/Trigger | 관제 → mission_manager | 정지. 다시 시작하려면 1호 launch 를 다시 켠다 |
+| /swat/start_patrol | std_srvs/Trigger | 평소에는 없음 | 순찰은 평시 모드라 이 코드의 일이 아니다. mission_manager 를 `enable_patrol:=true` 로 켤 때만 생긴다(이전 방식과 비교용) |
+| /swat/declare_emergency | swat_interfaces/DeclareEmergency | 관제 → mission_manager | 테러 상황 선포. x, y 는 **맵 좌표**(RViz 에서 읽은 값) |
+| /swat/patrol_stopped | std_srvs/Trigger | patrol_node(swat_patrol) → mission_manager | 순찰이 멈췄다는 연락. 선포를 받으면 mission_state 가 EMERGENCY 가 되고, 이 연락을 받은 뒤 도크에서 나와 출동한다. patrol_node 없이 쓸 때는 로봇이 멈춘 것을 보고 직접 부른다 |
+| /swat/release | std_srvs/Trigger | 관제 → mission_manager | 상황 해제. 수색이 끝난(REPORT) 뒤에 부른다. RETURN 으로 바뀌고 한 대씩 도킹한 뒤 STANDBY 로 돌아간다 |
+| /robotN/leave_dock, /robotN/go_dock | irobot_create_msgs 의 Undock, Dock 액션 | mission_manager, patrol_node → dock_node(swat_patrol) | 도크에서 나오기, 도크로 돌아가기. 이미 그 상태면 바로 성공 |
 
-사용하는 Nav2: `navigate_to_pose`(자리로 이동), `spin`(제자리 회전) 액션, `speed_limit` 토픽(순찰 50 %, 출동 100 %), `bt_navigator/get_state`(Nav2 가 켜졌는지 확인), `map_server` 와 `amcl`(기존 맵에서 위치 잡기), costmap 의 장애물 층(`scan` + `virtual_obstacles`).
+사용하는 Nav2: `navigate_to_pose`(자리로 이동), `spin`(제자리 회전) 액션, `speed_limit` 토픽(평소 100 %, 짝이 먼저 지나갈 때 35~100 %), `bt_navigator/get_state`(Nav2 가 켜졌는지 확인), `map_server` 와 `amcl`(기존 맵에서 위치 잡기), costmap 의 장애물 층(`scan` + `virtual_obstacles`).
 이 패키지는 `cmd_vel` 을 직접 내보내지 않습니다. 모든 이동이 Nav2 의 장애물 회피와 충돌 감시를 거칩니다.
 
 ## 3. 상태와 분기
 
 ```
-STANDBY → PATROL → STACK → CROSS_ENTRY → SWEEP ─(의심 물건 있음)→ VERIFY ─┐
-                     ↑                                                      ├→ 다음 방 → … → REPORT
-                     └─ SMALL_STACK → SMALL_ENTRY ─(사람 발견)→ JOIN → SWEEP ┘
+STANDBY → CORRIDOR → STACK → CROSS_ENTRY → SWEEP ─(의심 물건 있음)→ VERIFY ─┐
+                       ↑                                                    ├→ 다음 방 → … → REPORT
+                       └─ SMALL_STACK → SMALL_ENTRY ─(사람 발견)→ JOIN → SWEEP ┘
 ```
 
 | 번호 | 갈림길 | 함수 (core/mission_logic.py) |
 |---|---|---|
-| B01 | 선포: 순찰 계속 / 출동. 로봇은 순찰 때 본 곳을 지우고 처음부터 다시 본다 | declare, TacticalSearch.forget_seen |
+| B01 | 선포: 무시(이미 출동 중) / 출동. 복도(`corridor`)가 설정에 있으면 복도 확인부터, 없으면 바로 큰 방 | declare, _corridor, TacticalSearch.forget_seen |
 | B02 | 방 종류: 큰 방 교차 진입 / 작은 방 진입 + 문밖 경계 | _next_room, _small_stack |
 | B03 | 문밖 대기: 둘 다 도착 / 시간 초과(120초) | _stacked |
 | B04 | 먼저 들어갈 로봇: 문에 더 가까운 쪽 | _lead |
@@ -129,9 +136,8 @@ ros2 launch swat_tactics show_site.launch.py
 ros2 launch swat_tactics show_site.launch.py only_marks:=true   # 이미 켜 둔 RViz 에 /swat/site_markers 만 보낸다
 # 실제 로봇: 아래 표의 출발 자세에 놓은 뒤 (노트북을 나눠 쓰면 robot:=robot8, robot:=robot2 를 붙인다)
 ros2 launch swat_tactics tactics.launch.py               # 기본값이 swat_real_site.yaml (SLAM 맵)이다
-ros2 run swat_interfaces command start_patrol
-ros2 run swat_interfaces command declare_emergency 2.46 0.23   # 큰 방 가운데, 맵 좌표
-ros2 run swat_interfaces command stop
+ros2 service call /swat/declare_emergency swat_interfaces/srv/DeclareEmergency "{x: 2.46, y: 0.23}"   # 큰 방 가운데, 맵 좌표
+ros2 service call /swat/stop std_srvs/srv/Trigger
 # 단위 테스트 (ROS 를 켤 필요 없음)
 cd src/swat_tactics && python3 -m pytest test
 ```
@@ -146,7 +152,7 @@ cd src/swat_tactics && python3 -m pytest test
    - 노트북 하나에 두 대: `ros2 launch swat_tactics tactics.launch.py`
    - 임무 판단(mission_manager)과 맵 비교(map_compare)는 전체에 하나만 있어야 해서 1호를 켠 노트북에서만 켜집니다(`center:=true/false` 로 바꿀 수 있음). 이 노트북이 꺼지면 두 대 모두 멈춥니다.
    - 두 노트북은 같은 코드와 같은 `swat_real_site.yaml` 을 써야 합니다. 명령어 전체는 `docs/amr/실행_명령어.md` 에 있습니다.
-5. **확인:** 로그에 `[켜기][로봇] Nav2 켜짐` 과 `[B13][로봇] 준비됨` 이 두 대 모두 나오면 `/swat/start_patrol` 을 부릅니다.
+5. **확인:** 로그에 `[켜기][로봇] Nav2 켜짐` 과 `[B13][로봇] 준비됨` 이 두 대 모두 나오면 `/swat/declare_emergency` 를 부릅니다. **두 대가 바로 움직입니다.** 복도, 큰 방, 작은 방이 끝까지 이어집니다.
 
 `nav_starter` 가 map_server, amcl, (위치가 나올 때까지 기다림), Nav2 순서로 켭니다. 답을 놓치면 실제 상태를 다시 보고 이어서 켭니다. 라이다가 안 나오면 로그에 언도킹하라고 나옵니다.
 Nav2 의 벽 여유(inflation_radius)는 0.40 m 입니다. 좁은 곳에서 길을 못 찾으면 `inflation_radius:=0.35` 로 줄입니다.
@@ -177,10 +183,27 @@ Nav2 의 벽 여유(inflation_radius)는 0.40 m 입니다. 좁은 곳에서 길�
 
 한 컴퓨터에서 모두 돌릴 때 `ROS_LOCALHOST_ONLY=1` 은 쓰지 마세요. 기본 통신(FastDDS)이 프로세스를 32개쯤까지만 서로 찾아서, 두 대 전체를 켜면 일부 노드가 보이지 않습니다. `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` 으로 해결했습니다.
 
-## 5. 시험 결과 (2026-12-29, SLAM 으로 딴 시연장 맵)
+## 5. 시험 결과
+
+### 이 판 (2026-12-31, 가제보, 실물에서는 아직 안 돌림)
+
+| | 고치기 전 (4번 평균) | 1 | 2 | 3 | 1~3 평균 | 노트북 나눠 켜기 (robot8, robot2) |
+|---|---|---|---|---|---|---|
+| 큰 방 문 앞으로 갈 때부터 끝까지 | 179초 | 138초 | 132초 | 164초 | 145초 | 144초 |
+| 복도 확인까지 넣은 전체 | (순찰은 따로) | 162초 | 154초 | 189초 | 168초 | 164초 |
+| 그동안 서 있던 시간 (두 대 합, 복도 빼고) | 254초 | 174초 | 154초 | 226초 | 185초 | 183초 |
+| 미확인 쪽을 두 대 다 안 보던 시간 | 29초 (16~44) | 18초 | 19초 | 5초 | 14초 | 안 잼 |
+| 찾은 물건 | 5개 확정 | 5개 확정 | 5개 확정 | 5개 확정 | | 5개 확정 |
+| 부딪힘 / 두 로봇 몸 사이 가장 가까울 때 | 0 / 18~21 cm | 0 / 21 cm | 0 / 21 cm | 0 / 21 cm | | 0 / 21 cm |
+
+- 단위 테스트 163개 통과, 1개 건너뜀. 위치는 시뮬레이터의 실제 값으로, 0.5초마다 쟀습니다. 가제보는 `swat_gazebo`, 노트북 나눠 켜기는 물리 엔진이 없는 `swat_sim` 입니다.
+- 고치는 도중의 코드에서는 폭탄을 못 찾고 끝난 적이 한 번 있습니다(아래 28). 고친 뒤 8번은 모두 찾았습니다.
+- **미확인 쪽을 아무도 안 보는 순간이 아직 있습니다.** 대부분 큰 방에서 두 대가 함께 돌거나 자리를 옮기는 때입니다. 한 번에 가장 길게 5.5초였습니다.
+
+### 이전 판 (2026-12-29, SLAM 으로 딴 시연장 맵)
 
 - 단위 테스트 155개 통과: 좌표와 맵 검사(도면 맵, SLAM 맵), 시연장 설정, 길 겹침, 맵 비교, 탐지 모으기, 지도 합치기, 볼 자리 고르기, 라이다 거르기, 분기 B01~B15.
-- 전체 시험: 가상 로봇 두 대 + 진짜 AMCL + 진짜 Nav2. 46초 순찰한 뒤 사건을 선포하면 물건을 놓습니다. 큰 방: 박스, 폭탄처럼 보이는 가방. 작은 방 맨 안쪽: 테러범, 인질, 진짜 폭탄. 2호는 일부러 6 cm, 3도 어긋나게 놓았습니다. 물리 엔진은 없습니다.
+- 전체 시험: 가상 로봇 두 대 + 진짜 AMCL + 진짜 Nav2. 46초 순찰한 뒤(당시 방식) 사건을 선포하면 물건을 놓습니다. 큰 방: 박스, 폭탄처럼 보이는 가방. 작은 방 맨 안쪽: 테러범, 인질, 진짜 폭탄. 2호는 일부러 6 cm, 3도 어긋나게 놓았습니다. 물리 엔진은 없습니다.
 - 같은 코드로 이어서 6번 돌렸습니다. 가상 라이다에도 짝이 둥근 몸통이 아니라 기둥 네 개와 라이다 상자로 보이게 했습니다. SLAM 맵 시험은 맵에 찍힌 벽을 그대로 실제 벽으로 썼습니다.
 
 | | 1차 (SLAM 맵) | 2차 (SLAM 맵) | 3차 (SLAM 맵) | 4차 (도면 맵, 벽 4 cm 어긋남) | 5차 (도면 맵, 벽 4 cm 어긋남) | 6차 (도면 맵, 벽 4 cm 어긋남) |
@@ -237,27 +260,38 @@ Nav2 의 벽 여유(inflation_radius)는 0.40 m 입니다. 좁은 곳에서 길�
 18. **작은 방 문 앞에서 짝에게 막혀 못 들어감 (노트북 나눠 켜기 시험에서 찾음).** Nav2 가 짝을 비켜 가는 여유가 정지 규칙(15 cm)보다 2~3 cm 좁아, 길은 나오는데 규칙이 계속 세웠습니다. Nav2 에 넣는 짝의 크기를 0.33 에서 0.38 m 로 키우고, 문밖 오른쪽 자리를 13 cm 물리고, 문밖을 지키던 로봇도 길을 비켜 주게 했습니다.
 19. **2호 Nav2 가 켜졌는데 길을 끝까지 못 찾음 (디스커버리 서버를 쓴 시험 4번 중 1번).** 맵은 한 번만 오는 신호인데 2호의 길 찾기 지도가 그것을 놓쳤습니다. `nav_starter` 가 맵이 들어갔는지 확인하고, 아니면 planner_server 만 다시 켜서 받습니다. 일부러 못 받게 만들어도 회복했습니다.
 20. **새 동작 신호를 놓치면 그 로봇만 옛 동작을 계속함 (예방).** 로봇이 1초 안에 받았다고 답하지 않으면 `mission_manager` 가 다시 보냅니다.
-21. **제자리에서 돌 때 좌우로 흔들림 (실측 지연을 넣은 가제보에서 찾음).** 명령이 0.14초 늦게 먹는데 1.0 rad/s 로 돌아 목표를 지나쳤습니다. `rotate_to_heading_angular_vel` 을 0.7, `max_angular_accel` 을 1.0 으로 낮춰 끝에서 미리 줄이게 했습니다. 18~20 까지의 시험은 이 값을 바꾸기 전의 것입니다.
+21. **제자리에서 돌 때 좌우로 흔들림 (실측 지연을 넣은 가제보에서 찾음).** 명령이 0.14초 늦게 먹는데 1.0 rad/s 로 돌아 목표를 지나쳤습니다. (이 값은 25 에서 다시 바꿈) `rotate_to_heading_angular_vel` 을 0.7, `max_angular_accel` 을 1.0 으로 낮춰 끝에서 미리 줄이게 했습니다. 18~20 까지의 시험은 이 값을 바꾸기 전의 것입니다.
 22. **서 있을 때 이미 확인한 곳을 보고 있음 (팀 지적).** 짝을 기다리거나, 길을 양보하거나, 문밖을 지키는 동안 마지막에 보던 방향이나 짝의 등 뒤, 문 뒤쪽을 봤습니다. 이제 서 있는 동안 0.8초마다 방향을 다시 고릅니다(`RoomSearch.idle_yaw`): 1) 지금 자리에서 바로 확인할 수 있는 바닥이 가장 넓은 쪽, 2) 멀리라도 보이는 쪽, 3) 안 보이면 그곳으로 이어지는 통로 쪽. 지금 클리어하는 방이 먼저이고, 짝이 보고 있는 곳은 뺍니다. 모두 확인한 뒤에만 짝의 등 뒤나 문 뒤쪽을 봅니다. 예외는 둘입니다. 찾은 테러범이나 인질을 지켜볼 때는 그 사람을 화면에 둔 채로 고르고, 폭탄인지 가방인지 다시 보는 로봇은 그 물건만 봅니다.
 23. **큰 방에 뒤 로봇이 10초 넘게 늦게 들어감 (가제보에서 찾음).** Nav2 의 길 찾기가 앞서 들어가는 짝을 서 있는 장애물로 보고 돌아가는 길을 냈습니다. 교차 진입(`TacticalTask.CROSS`)만은 곧은 길을 `controller_server` 에 바로 줍니다(`do_cross`). 짝과의 15 cm 는 전과 같이 `keep_apart` 가 지키고, 곧은 길이 막혔거나 한 번 실패하면 Nav2 길 찾기로 돌아갑니다.
 24. **launch 할 때 디스커버리 서버 노트북의 핑이 2000 ms 를 넘고 끊김 (실물, 2026-12-30).** 서버와 노트북 두 대를 가상으로 나눠 재 보니, 켠 뒤 90초 동안 서버가 120 MB 를 보내고 순간 352 Mbit/s 까지 튀었습니다. 원인은 둘입니다. (1) `ROS_SUPER_CLIENT=True` 면 프로그램마다 전체 목록을 받습니다. launch 가 노드에는 `False` 를 줍니다. (2) 프로그램이 노트북마다 17~19개였습니다. 위치 추정과 Nav2 를 한 프로그램(`nav2_container`)에 넣고, 쓰지 않는 smoother, route, waypoint, docking 서버와 lifecycle_manager 를 뺐습니다. `nav_starter` 는 다 켜면 스스로 끝납니다. 고친 뒤 노트북마다 3~5개, 서버가 보낸 양 4.8 MB, 순간 최고 23 Mbit/s 입니다(설정 (1) 만 바꾸면 30 MB, 149 Mbit/s). 이 조건으로 전체 임무도 끝까지 됐습니다(148초, 5개 확정, 부딪힘 0, 최소 간격 20.8 cm). 가상 로봇은 진짜 터틀봇보다 프로그램 수가 적고, RViz 와 실제 와이파이는 넣지 않은 값입니다. 대신 Nav2 노드 하나가 죽으면 그 로봇의 Nav2 전체가 함께 꺼집니다. slam 방식(`localization:=slam`)은 예전처럼 따로 켭니다.
+
+25. **서 있는 시간이 김 (실물 주행에서 지적).** 가상 시험에서 재 보니 두 대를 합쳐 300초 남짓 서 있었습니다. 멈추는 횟수가 아니라 서 있는 시간을 줄였습니다.
+    - 짝이 앞을 지나갈 때 멈춰 서지 않고 미리 천천히 간다(`keep_apart.ease_off`). 멈췄으면 길이 비는 즉시 다시 간다.
+    - 다음 동작을 받으면 이전 이동을 취소하고 기다리지 않고 바로 이어서 보낸다.
+    - 1초마다 길을 새로 찾던 것을 길이 막혔을 때만 찾게 했다. 길이 좌우로 바뀌며 제자리에서 돌던 것이 줄었다.
+    - 제자리 회전을 0.7 에서 1.0 rad/s 로 되돌리고, 흔들림은 가속(`max_angular_accel` 1.5)과 도착 전 감속으로 줄였다. 목표를 5~18도 지나쳤다 돌아오는 때가 아직 있다.
+    - 두 대의 자리를 정할 때 길이 서로 엇갈리는 짝은 피한다(`entry.assign_sides`). 짝에게 더 가까운 자리는 점수를 깎는다(`PARTNER_SIDE`).
+    - 지나간 짝의 자리와 라이다가 잘못 찍은 점 하나가 길 찾기 지도에 남지 않게 했다(`virtual_layer`, `denoise_layer`). 충돌을 보는 가까운 지도에서는 점을 지우지 않는다.
+26. **각 쪼개기.** 가는 길 80 cm 안에 아직 못 본 사각이 열리면, 그쪽을 먼저 보고 나아갑니다(`RoomSearch.slice_view`). 두 대는 함께 움직이며 서로 다른 쪽을 맡습니다(한 대 서고 한 대 가는 교대 전진이 아님).
+27. **선포 한 번으로 끝까지 이어짐.** 복도 확인이 전술 1단계(CORRIDOR)입니다. 두 대가 복도를 다 보면 바로 큰 방 문 앞으로 갑니다. `config/demo_site.yaml` 의 `corridor` 가 그 범위입니다.
+28. **짝에게 막힌 로봇을 "볼 곳 없음"으로 넘겨 폭탄을 놓침 (가제보에서 한 번).** 합류할 때 앞 로봇이 좁은 길을 막아 짝이 갈 자리가 없었는데, 그 답을 다음 단계까지 써서 방을 90 % 만 보고 끝냈습니다. 합류 중에는 2초마다 다시 찾고, 단계가 바뀌면 옛 답을 쓰지 않습니다. 확인 안 된 바닥이 0.15 m2 넘게 남으면 짝의 몫까지 넣어 한 번 더 찾습니다.
+29. **엄호가 비는 시간.** 문밖 로봇은 문을 화면에 둔 채로 문 안쪽 미확인 바닥을 봅니다. 지금 방에 틈만 남았으면 많이 남은 다음 방 쪽을 봅니다. 크게 돌아 떠나야 할 때는 짝이 미확인 쪽을 볼 때까지 최대 1.5초 지킵니다(`hand_over`, 엄호 넘기기).
 
 ## 6. 로봇 수치
 
 | 항목 | TurtleBot 4 | 이 코드 |
 |---|---|---|
 | 크기 | 342 x 339 x 351 mm | Nav2 몸통 지름 0.378 m (turtlebot4_navigation 기본값) |
-| 최고 속도 | 0.31 m/s (안전 모드) | 순찰 0.13, 출동 0.26 m/s |
+| 최고 속도 | 0.31 m/s (안전 모드) | 0.26 m/s |
 | 회전 | 1.90 rad/s | 가상 로봇의 한계도 1.90 rad/s |
 | 라이다 | RPLIDAR A1M8, 12 m (R4 이하 구형은 6 m) | 최대 12 m, 맵 비교에는 4 m 안쪽만 사용 |
 | 카메라 | OAK-D Pro | 시야각은 camera_info 에서 읽음, 3 m 까지 본 것을 확인으로 침 |
 
 ## 7. 아직 안 되는 것
 
-- 실제 로봇과 아이작심에서는 돌려 보지 않았습니다. 위 결과는 물리 엔진이 없는 가상 로봇에서 잰 값입니다.
+- 이 판은 실제 로봇에서 돌려 보지 않았습니다. 실물에서 완주한 것은 이전 판(통신량줄임, 2026-12-30)입니다. 1.0 rad/s 회전이 실물에서 흔들리는지 먼저 확인해야 합니다. 흔들리면 `nav_params.py` 의 `rotate_to_heading_angular_vel` 을 0.7 로 줄입니다.
 - 폭탄과 가방은 두 방향(40도 넘게 차이)에서 봐야 확정합니다. 가림막이나 물건 자리가 바뀌면 한쪽에서만 보일 수 있고, 그때는 "의심, 미확정"으로 보고합니다. 확정도 카메라가 붙인 이름일 뿐이므로 최종 판단은 관제 요원이 합니다.
 - **로봇 사이 간격은 가상 시험에서만 확인했습니다.** 6번 모두 17.1 cm 이상이었지만, 실물은 미끄러짐과 통신 지연 때문에 더 가까워질 수 있습니다. 로봇에 물건을 얹어 라이다 높이의 모양이 달라지면 `core/partner_range.py` 의 SHAPE 도 고쳐야 합니다. 정지 명령을 준비하고 지켜보며 돌리세요.
-- 출발 구역은 방으로 넣지 않아, 사건 뒤에 구석까지 훑지는 않습니다. 지나가며 보인 것만 찾습니다.
 - SLAM 맵에서 안쪽이 안 찍힌 곳(기둥 속, 칸막이 뒤)은 막힌 곳으로 봅니다. 실제로 놓인 가림막이 맵과 같은지는 시연 직전에 RViz 에서 라이다와 겹쳐 확인해야 합니다.
 - 탐지는 더미 데이터입니다. 실제 탐지 파트(amr_detector)가 `Detection` 메시지로 이름표를 보내야 합니다. 이름표: terrorist, hostage, bomb, bag, box, transparent_box.
 - 지금 배치에는 투명 박스가 없지만, 다시 넣는다면 라이다에 안 보여 카메라로만 찾습니다. 카메라가 1.6 m 안에서만 알아본다고 가정하면 놓칠 수 있습니다(이전 임시 공항 맵 시험에서 한 번 놓침). 시연에서는 띠 테이프를 둘러 주세요.

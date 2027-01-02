@@ -4,7 +4,7 @@ import re
 import pytest
 
 from swat_tactics.core.entry import cross_entry_pose
-from swat_tactics.core.geometry import Pose
+from swat_tactics.core.geometry import Pose, wrap
 from swat_tactics.core.mission_logic import BRANCHES, JOIN_TIMEOUT, PICK_GAP, STACK_TIMEOUT, Mode, State, Status, TaskType
 
 
@@ -32,7 +32,7 @@ def test_B01_선포_전에는_순찰_선포하면_출동(crew):
     assert crew.m.mode == Mode.PATROL
     crew.m.declare(11., 1.5)
     assert crew.has('[B01]') and crew.m.mode == Mode.STACK
-    assert not crew.m.declare(1., 1.)                                       # 임무 중에는 다시 받지 않는다
+    assert crew.m.declare(1., 1.) and crew.m.mode == Mode.STACK and crew.m.goal == (1., 1.)      # 임무 중에 또 오면 멈추지 않고 목격 위치만 바꾼다
 
 
 def test_B02_목표에_가까운_큰_방부터_그_안의_작은_방_순서(crew):
@@ -189,6 +189,23 @@ def test_B08_앞_로봇이_문_앞을_비워야_짝이_들어온다(crew):
     assert crew.m.task[follow].type == TaskType.SWEEP_STEP and crew.has('문 앞을 비움')
 
 
+def test_B09_앞_로봇에_막혀_못_들어간_짝은_다시_찾는다(crew):
+    go(crew, 'SMALL_ENTRY')
+    crew.step()
+    lead, follow = crew.m.lead, crew.m.follow
+    crew.answer[follow, TaskType.SWEEP_STEP] = State.EMPTY                  # 앞 로봇이 길을 막아 갈 자리가 없다
+    crew.spot(lead, 'terrorist', 13.2, 9.3)
+    crew.mode('JOIN')
+    crew.step()
+    crew.pose[lead] = type(crew.pose[lead])(12.2, 8.4, 1.)                  # 문 앞은 비웠다
+    crew.mode('SWEEP')
+    asked = [h for h in crew.history if h[1] == follow and h[3] == '합류 수색']
+    assert len(asked) >= 3 and not crew.has('가 사각지대를 봄')
+    del crew.answer[follow, TaskType.SWEEP_STEP]
+    crew.run(lambda: crew.m.task[follow].role == '이동 수색' and crew.m._state(follow) == State.DONE, 20)
+    assert crew.m.mode == Mode.SWEEP and follow not in crew.m.empty      # 옛 '볼 곳 없음'으로 방을 끝내지 않는다
+
+
 def test_B09_합류_자리에_못_가도_시간_한도에_끝난다(crew):
     go(crew, 'SMALL_ENTRY')
     crew.step()
@@ -273,6 +290,15 @@ def test_B15_종류를_모르면_가서_보고_그래도_모르면_모름으로_
     assert crew.has('모름으로 보고') and crew.has('종류 모름 1')
 
 
+def test_B15_종류를_모르는_물체는_네_방향에서_본_뒤에_포기한다(crew):
+    """가상 시험에서 가림막 뒤 폭탄을 두 번만 보고 놓친 문제."""
+    go(crew, 'SWEEP')
+    crew.m.on_new_objects([(1, 9.5, 6., .4)])
+    crew.mode('VERIFY')
+    crew.mode('REPORT')
+    assert len(crew.m.tried) == 4
+
+
 def test_B15_가서_보니_박스면_다음으로(crew):
     go(crew, 'SWEEP')
     crew.m.on_new_objects([(1, 9.5, 6., .4)])
@@ -286,6 +312,8 @@ def test_B14_확인하러_갔더니_없어졌으면_목록에서_뺀다(crew):
     go(crew, 'SWEEP')
     crew.m.on_new_objects([(1, 9.5, 6., .4)])
     crew.mode('VERIFY')
+    crew.m.on_new_objects([])
+    crew.m.now += 4.
     crew.m.on_new_objects([])
     crew.mode('REPORT')
     assert crew.has('다시 보니 없음') and not crew.m.objects
@@ -347,3 +375,124 @@ def test_B15_덩어리가_둘로_나뉘면_이름이_제자리로_간다(crew):
     crew.spot('robot1', 'terrorist', 9.95, 6.)
     crew.step()
     assert crew.m.objects[1].label == 'terrorist' and crew.m.objects[2].label == 'hostage'
+
+
+def test_1단계_복도를_확인하고_선포를_기다리지_않고_큰_방으로_이어진다(site):
+    from conftest import Crew
+    from swat_tactics.core.site import Room
+    site.corridor = Room('복도', 'corridor', (0., 0., 14., 2.4), site.rooms[next(iter(site.rooms))].door, 0.)
+    crew = Crew(site)
+    for r in crew.m.robots:                                                    # 켜진 뒤 아직 아무 동작도 받지 않은 로봇은 '진행 중'으로 답한다
+        crew.answer[r, TaskType.HOLD] = State.RUNNING
+    crew.step()
+    assert crew.m.declare(11., 1.5) and crew.m.mode == Mode.CORRIDOR and crew.m.mode_number == 1
+    assert crew.m.declare(1., 1.) and crew.m.mode == Mode.CORRIDOR
+    for _ in range(100):
+        crew.step()
+        if crew.m.mode != Mode.CORRIDOR:
+            break
+    assert crew.m.mode == Mode.STACK and '복도' in crew.m.done                    # 선포를 다시 부르지 않았다
+    looked = {h[1] for h in crew.history if h[0] == 'CORRIDOR' and h[2] == TaskType.SWEEP_STEP}
+    assert looked == set(crew.m.robots)                                        # 두 대가 함께 본다
+
+
+def test_B02_작은_방은_문턱에서_차례로_보고_들어가며_짝은_자리를_지킨다(site):
+    """실물 v13b: 짝이 들어간 뒤 코너로 옮기느라 5초 동안 방을 등졌고, 앞 로봇은 가까운 왼쪽 구석을 나중에 봤다."""
+    from conftest import Crew
+    from swat_tactics.core.entry import offset
+    for r in (r for r in site.rooms.values() if r.kind == 'small'):
+        at = lambda f, l, a: Pose(*offset(r.door, f, l), wrap(r.door.yaw + a))
+        r.stack = at(-.4, .55, -.6), at(-1.1, .1, 0.)
+        r.guard, r.entry = r.stack[0], (at(-.15, 0., -.6), at(-.15, 0., .7), at(.9, .3, 2.))
+    crew = Crew(site)
+    go(crew, 'SMALL_ENTRY')
+    m, room, seen, stood = crew.m, crew.m.room, [], set()
+    for _ in range(300):
+        if m.mode != Mode.SMALL_ENTRY or m.task[m.lead].type == TaskType.SWEEP_STEP:
+            break
+        t, g = m.task[m.lead], m.task[m.follow]
+        if (t.x, t.y, t.yaw) not in seen:
+            seen.append((t.x, t.y, t.yaw))
+        stood.add((g.type, g.x, g.y))
+        crew.step()
+    assert seen == [(p.x, p.y, p.yaw) for p in room.entry]
+    assert stood == {(TaskType.GUARD, room.guard.x, room.guard.y)}
+
+
+def test_마지막_목격_위치가_방_안이면_수색에_함께_보낸다(crew):
+    crew.m.start_patrol()
+    room = crew.m.site.rooms['B']
+    seen = ((room.bounds[0] + room.bounds[2]) / 2, (room.bounds[1] + room.bounds[3]) / 2)
+    crew.m.declare(*seen)
+    for _ in range(600):
+        crew.step()
+        if any(t.type == TaskType.SWEEP_STEP for t in crew.m.task.values()):
+            break
+    t = next(t for t in crew.m.task.values() if t.type == TaskType.SWEEP_STEP)
+    assert (t.x, t.y) == seen
+
+
+def test_인지가_연결되지_않으면_새_물체를_가서_보지_않고_모름으로_보고한다(crew):
+    from swat_tactics.core.target_registry import NewObject
+    m = crew.m
+    m.eyes = False
+    go(crew, 'SWEEP')
+    x0, y0, x1, y1 = m.room.bounds
+    m.objects[1] = NewObject(1, (x0 + x1) / 2, (y0 + y1) / 2, .3)
+    m._after_room()
+    assert m.mode != Mode.VERIFY and m.objects[1].gave_up and not m.objects[1].confirmed
+    assert crew.has('객체 인지가 연결되지 않아')
+
+
+def test_로봇이_지나간_자리의_새_물체는_잘못_본_것으로_친다(crew):
+    go(crew, 'STACK')
+    for _ in range(20):
+        crew.step()
+    m = crew.m
+    (x, y), far = m.trail[-1], (m.trail[-1][0], m.trail[-1][1] + 3.)
+    m.on_new_objects([(1, x, y, .2), (2, *far, .2)])
+    assert list(m.objects) == [2]
+
+
+def test_인지_모델의_이름과_기준을_받아들인다(crew):
+    go(crew, 'SWEEP')
+    x0, y0, x1, y1 = crew.m.room.bounds
+    for i, name in enumerate(('hazard', 'box', 'gun', '처음_보는_이름')):
+        for _ in range(3):
+            crew.m.on_detection('robot1', name, .36, x0 + 1 + i, y0 + 1)
+    assert {t.label for t in crew.m.targets.known()} == {'bag', 'box', 'gun', '처음_보는_이름'}
+    for _ in range(50):
+        crew.step()
+
+
+def test_새_물체가_잠깐_안_보여도_목록에서_빼지_않는다(crew):
+    go(crew, 'SWEEP')
+    m, (x0, y0, x1, y1) = crew.m, crew.m.room.bounds
+    thing = (1, x1 - .3, y1 - .3, .2)
+    m.on_new_objects([thing])
+    m.on_new_objects([])
+    assert 1 in m.objects
+    m.on_new_objects([thing])
+    m.now += 4.
+    m.on_new_objects([])
+    assert 1 in m.objects                                                      # 다시 보였으므로 처음부터 센다
+    m.now += 4.
+    m.on_new_objects([])
+    assert 1 not in m.objects
+
+
+def test_작은_방에서_사람이_비치면_먼저_멈춰서_확인한다(crew):
+    m = crew.m
+    go(crew, 'SMALL_ENTRY')
+    for _ in range(100):
+        crew.step()
+        if m.room.depth(*m._xy(m.lead)) > .1:
+            break
+    x0, y0, x1, y1 = m.room.bounds
+    m.on_detection(m.lead, 'terrorist', .6, (x0 + x1) / 2, (y0 + y1) / 2)
+    crew.step()
+    assert m.mode == Mode.SMALL_ENTRY and m.task[m.lead].type == TaskType.COVER
+    for _ in range(2):
+        m.on_detection(m.lead, 'terrorist', .6, (x0 + x1) / 2, (y0 + y1) / 2)
+    crew.step()
+    assert m.mode == Mode.JOIN

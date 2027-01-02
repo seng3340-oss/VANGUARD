@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from swat_tactics.core.geometry import Pose
-from swat_tactics.core.keep_apart import must_wait
+from swat_tactics.core.keep_apart import PASS_GAP, SLOWEST, ease_off, must_wait
 
 BODY = 0.34
 
@@ -60,3 +60,26 @@ def test_둘_다_양보하거나_둘_다_가지_않는다(dx):
     p, q = Pose(.75 + dx, 0.), Pose(1.5, -.75)
     one, two = must_wait(p, a, q, b, True), must_wait(q, b, p, a, False)
     assert not (one and two) and (one or two or math.fabs(dx) > .1)
+
+
+def test_양보할_쪽은_멈추기_전에_늦춘다():
+    """짝이 먼저 지나갈 곳이 0.4 ~ 1.1 m 앞이면 늦추고, 순서가 앞이거나 길이 안 겹치면 그대로 간다."""
+    mine, theirs = line((0, 0), (3, 0)), line((1.2, -.9), (1.2, 1.5))
+    me, partner = Pose(0., 0.), Pose(1.2, -.9)
+    assert not must_wait(me, mine, partner, theirs, False)
+    assert SLOWEST <= ease_off(me, mine, partner, theirs, False) < .8
+    assert ease_off(me, mine, Pose(1.2, -1.3), line((1.2, -1.3), (1.2, 1.5)), True) == 1.            # 닿는 거리가 비슷하고 내가 1호
+    assert ease_off(me, mine, Pose(1.2, 3.), line((1.2, 3.), (3., 3.)), False) == 1.
+
+
+def test_늦춰_가면_멈추지_않고_짝_뒤로_지나간다():
+    mine, theirs, s, t, stops = line((0, 0), (3, 0)), line((1.4, -1.2), (1.4, 2.5)), 0., -1.2, 0
+    for _ in range(120):
+        me, partner = Pose(s, 0.), Pose(1.4, min(t, 2.5))
+        assert me.distance(partner) > PASS_GAP - .03
+        if must_wait(me, mine, partner, theirs, False):
+            stops += 1
+        else:
+            s = min(3., s + .026 * ease_off(me, mine, partner, theirs, False))
+        t += .026
+    assert s > 1.8 and stops < 12

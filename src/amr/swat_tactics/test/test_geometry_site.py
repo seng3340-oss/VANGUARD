@@ -65,3 +65,12 @@ def test_좁은_문은_경고():
     d = raw()
     d['rooms']['A1']['door_width'] = .6
     assert any('A1' in w for w in parse_site(d).warnings) and not parse_site(raw()).warnings
+
+
+def test_문_앞으로_갈_때_서로_엇갈리지_않는_자리를_고른다():
+    """한 대가 다른 한 대의 앞을 가로지르면 비켜 주느라 선다. 조금 더 멀어도 엇갈리지 않는 쪽을 고른다."""
+    from swat_tactics.core.entry import assign_sides, stack_pose
+    from swat_tactics.core.geometry import Pose
+    door, fixed = Pose(1.45, 3.09, math.pi), (Pose(1.80, 2.45, 0.), Pose(2.58, 2.82, 0.))
+    side = assign_sides(door, {'r1': Pose(2.0, 1.65, 0.), 'r2': Pose(2.61, .96, 0.)}, fixed=fixed)
+    assert stack_pose(door, side['r1'], fixed=fixed) == fixed[0]
