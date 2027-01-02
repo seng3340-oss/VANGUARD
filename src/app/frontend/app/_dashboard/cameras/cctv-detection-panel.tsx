@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { apiBase } from "../use-live-monitor";
 import { formatTime, type CctvDetection } from "../psim-state";
 import { Badge, Icon, Panel, PanelHeading, type BadgeTone } from "../ui";
 
@@ -22,7 +21,7 @@ export function CctvDetectionPanel({ detection }: { detection: CctvDetection | n
     // 클릭 이후 다른 탐지가 들어와도 요청 본문의 ID는 클릭 시점의 값으로 고정한다.
     // 모든 관제 창의 표시 상태는 CCTV가 확인한 결과를 WebSocket으로 받아 갱신한다.
     try {
-      const response = await fetch(`${apiBase}/api/monitor/cctv/${action}-situation`, {
+      const response = await fetch(`/api/monitor/cctv/${action}-situation`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ situation_id: situationId }),

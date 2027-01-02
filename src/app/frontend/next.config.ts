@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
+import { apiOrigin } from "./api-origin";
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
+  },
   experimental: {
     agentFeedback: true,
   },

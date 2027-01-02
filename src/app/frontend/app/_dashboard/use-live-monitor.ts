@@ -4,7 +4,6 @@ import {
   type PsimState, type RobotId, type RobotState, type VideoState,
 } from "./psim-state";
 
-export const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 type RobotMessage = Pick<RobotState, "connected" | "task" | "ready" | "videoConnected" | "motion" | "pose"> & {
   robot: RobotId;
@@ -55,7 +54,7 @@ export function useLiveMonitor() {
     }
 
     function connect() {
-      const endpoint = new URL(`${apiBase}/api/monitor/live`, window.location.href);
+      const endpoint = new URL(`/api/monitor/live`, window.location.href);
       endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
       socket = new WebSocket(endpoint);
       socket.binaryType = "arraybuffer";

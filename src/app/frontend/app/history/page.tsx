@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { formatDateTime } from "../_dashboard/psim-state";
-import { apiBase } from "../_dashboard/use-live-monitor";
 
 type StoredEvent = {
   eventId: string;
@@ -73,7 +72,7 @@ export default function History() {
     setPlaying(false);
     setMessage("");
     try {
-      const response = await fetch(`${apiBase}/api/events?${query}`, { signal: controller.signal, cache: "no-store" });
+      const response = await fetch(`/api/events?${query}`, { signal: controller.signal, cache: "no-store" });
       if (!response.ok) throw new Error("events");
       const result: EventPage = await response.json();
       if (controller.signal.aborted) return;
@@ -181,7 +180,7 @@ export default function History() {
             {selected.hasImage && <>
               {/* DB에서 조회한 원본 프레임을 이미지 최적화나 재인코딩 없이 표시한다. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img key={selected.eventId} src={`${apiBase}/api/events/${selected.eventId}/image`}
+              <img key={selected.eventId} src={`/api/events/${selected.eventId}/image`}
                 alt="저장된 CCTV 프레임" className="aspect-video w-full bg-slate-900 object-contain"
                 onLoad={() => setLoadedImage(selected.eventId)}
                 onError={() => { setPlaying(false); setImageError(selected.eventId); }} />
