@@ -14,10 +14,12 @@ from detecting.asset_paths import asset_paths
 from detecting.map_core import Floor, sha
 
 EXPECTED = {
+    "pose_model": "a083adb42303728ae14c4bd6bd56d80da46f82fb2564dbd6f31dcc92ea321646",
     "person_model": "a6d74eadcf034257640df73f60ac917f8423746b9c4c9dcb3651a037bb7d0fd9",
     "handgun_model": "70de2cb1875c85cfe373d6dea6d1a6a6e83b45652ae919032a8a6d4f68361933",
 }
 SOURCE_FILES = {
+    "pose_model": "models/pretrained/yolo26s-pose.pt",
     "person_model": "training_ws/runs/train/crowdhuman_v2_e50/weights/best.pt",
     "handgun_model": "training_ws/runs/train/handgun_v1_yolo11s_e50/weights/best.pt",
     "calibration": "webcam_ws/calibration/cam1/homography_v3_candidate.yaml",
